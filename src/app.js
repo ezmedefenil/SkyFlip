@@ -86,7 +86,7 @@ function manageDeal(d){
  const k=d.pin||d.mute||d.jump,x=model.all.find(r=>routeId(r)===k)
  if(d.jump){
    if(!x)return
-   selected=x.key;render()
+   selected=x.key;focusDeal(x);render()
    $('details').scrollTop=0
    if(isMobile())document.body.classList.add('detailOpen')
    return
@@ -121,6 +121,30 @@ function nav(){
 }
 function meets(k){const s=limits[k],p=data.p[k];return !!(s&&p&&((s.under&&ask(p)&&ask(p)<=s.under)||(s.over&&bid(p)>=s.over)))}
 function meetsThresholds(x){return x.gain>=cfg.minimum&&x.roi>=cfg.roi&&x.flow>=cfg.vol}
+let focusedDeal=null,restoredView=null,viewReady=false
+function focusDeal(x){
+ focusedDeal=mode==='scan'&&x?{route:routeId(x),id:x.id,label:routeLabel(x),steps:(x.formula?.steps||(x.formula?[x.formula]:[])).map(p=>({id:p.id,input:p.input}))}:null
+}
+function saveView(){
+ if(!viewReady)return
+ const panel=$('details')
+ const state={mode,tab,page,sort,desc,selected,focus:focusedDeal,query:$('search').value,min:$('minBought').value,risk:$('chainRisk').checked,
+   open:[...panel.querySelectorAll('details')].map(d=>d.open),scroll:panel.scrollTop,y:scrollY,mobile:document.body.classList.contains('detailOpen')}
+ try{sessionStorage.setItem('sf3.view',JSON.stringify(state))}catch{}
+}
+function restoreView(){
+ let s
+ try{s=JSON.parse(sessionStorage.getItem('sf3.view'))}catch{}
+ if(!s||!Object.hasOwn(sections,s.mode))return
+ mode=s.mode;tab=s.tab;page=s.page;sort=s.sort;desc=s.desc;selected=s.selected;focusedDeal=s.focus
+ $('search').value=s.query;$('minBought').value=s.min;$('chainRisk').checked=s.risk
+ restoredView=s
+}
+function missingPlan(panel){
+ const {id,label,steps}=focusedDeal
+ panel.innerHTML='<div class="heading spread"><h2>План сделки</h2>'+action('dismiss',ico('x',18),'','icon mobileOnly')+'</div><div class="inside"><h3>'+esc(nameOf(id))+'</h3><small>'+esc(label)+'</small><p class="gold">Сейчас нет актуального расчёта. Проверьте цены и бюджет. Выбор сохранён.</p>'+steps.map(p=>'<h4>'+esc(nameOf(p.id))+' · один крафт</h4>'+Object.entries(p.input).map(([k,n])=>esc(nameOf(k))+' × '+fmt(n)).join('<br>')).join('')+'</div>'
+}
+window.addEventListener('pagehide',saveView)
 function render(){
  nav()
  drawPins()
@@ -149,13 +173,15 @@ function render(){
  }
  filtered.sort(combined?combinedRanks(filtered):compare)
  page=Math.max(0,Math.min(page,Math.ceil(filtered.length/per)-1))
+ if(!selected||mode!=='scan')focusedDeal=null
+ const target=focusedDeal&&model.all.find(x=>routeId(x)===focusedDeal.route)
+ if(focusedDeal)selected=target?.key||'pending'
  const kept=filtered.findIndex(x=>x.key===selected)
  if(kept>=0)page=Math.floor(kept/per)
  let arr=filtered.slice(page*per,page*per+per)
- const preview=mode==='scan'&&kept<0&&selected&&model.all.find(x=>x.key===selected&&pinnedDeals.has(routeId(x))&&!mutedDeals.has(routeId(x)))
- chosen=preview||arr.find(x=>x.key===selected)||arr[0]
- if(document.body.classList.contains('detailOpen')&&selected!==chosen?.key)document.body.classList.remove('detailOpen')
- selected=chosen?.key||''
+ chosen=focusedDeal?target:arr.find(x=>x.key===selected)||arr[0]
+ if(!focusedDeal&&document.body.classList.contains('detailOpen')&&selected!==chosen?.key)document.body.classList.remove('detailOpen')
+ selected=chosen?.key||(focusedDeal?'pending':'')
  const stat=`<b>${fmt(model.prices.length)}</b> на Bazaar<span class="sep">·</span>`
  $('subtitle').innerHTML=mode==='scan'?stat+`${tab==='hidden'?'Скрытые с расчётом':'Выгодных сделок'} <b>${fmt(filtered.length)}</b>`:mode==='dark'?'Предел ставки по цене перепродажи':mode==='fav'?`В списке <b>${favs.size}</b><span class="sep">·</span>Оповещений <b>${Object.keys(limits).length}</b>`:stat+`Найдено <b>${fmt(filtered.length)}</b>`
  let cols=mode==='scan'?[['name','Предмет'],['kind','Способ',1],['spent','Вложение',1],['gain','Прибыль'],['roi','ROI']]:mode==='dark'?[['name','Предмет'],['start','Старт',1],['ref','Цена рынка',1],['net','Чистыми'],['ceiling','Ставка до']]:[['name','Предмет'],['ask','Купить'],['bid','Продать'],['npc','NPC',1]]
@@ -172,12 +198,13 @@ function render(){
  const total=Math.ceil(filtered.length/per)
  let first=Math.max(0,Math.min(total-5,page-2))
  $('pager').innerHTML=arr.length?`<span>${fmt(page*per+1)}–${fmt(page*per+arr.length)} из ${fmt(filtered.length)}</span><div class="pages"><button data-page="${page-1}" ${page?'':'disabled'} aria-label="Назад">${ico('prev',16)}</button>${Array.from({length:Math.min(total,5)},(_,i)=>`<button data-page="${first+i}" class="${first+i===page?'on':''}">${first+i+1}</button>`).join('')}<button data-page="${page+1}" ${page+1>=total?'disabled':''} aria-label="Далее">${ico('next',16)}</button></div>`:''
- details();status();paintVolumes()
+ details();status();paintVolumes();saveView()
  if($('goals').open)drawGoals()
 }
 function identity(x){return `<div class="identity">${itemIcon(x.id)}<div><b>${esc(nameOf(x.id))}</b><small>${mode==='scan'?fmt(x.qty)+' шт. · '+(x.kind==='ah'?'Крафт → AH':x.kind==='npc'?'Базар → NPC':x.kind==='craft'?'Крафт → '+(x.dest==='npc'?'NPC':'Базар'):'Базар → Базар'):esc(x.id)}</small></div>${mode==='scan'?dealButtons(x):!data.p[x.id]||mode==='dark'?'':favBtn(x.id)}</div>`}
 function details(){
  const x=chosen, panel=$('details')
+ if(!x&&focusedDeal)return missingPlan(panel)
  if(!x){panel.innerHTML='<div class="none">'+ico('scan',30)+'<h2>Нет предмета</h2>Выберите строку, чтобы увидеть расчёт.</div>';return}
  const head=mode==='scan'?'План сделки':mode==='dark'?'Расчёт ставки':'Карточка предмета'
  const expanded=sameKey=>sameKey?[...panel.querySelectorAll('details')].map(z=>z.open):[]
@@ -185,9 +212,12 @@ function details(){
  const editing=document.activeElement?.id==='yourBid', pos=editing?document.activeElement.selectionStart:0
  const previous=panel.querySelector('#yourBid')?.value
  const same=panel.dataset.prev===selected
+ const scroll=panel.scrollTop
  panel.innerHTML=`<div class="heading spread"><h2>${head}</h2>${mode==='scan'?pill(x.kind,x.kind==='ah'?'AH':null):''}${action('dismiss',ico('x',18),'','icon mobileOnly')}</div><div class="inside">${identity(x)}${mode==='scan'?plan(x):mode==='dark'?darkPanel(x):pricePanel(x)}</div>`
  panel.querySelectorAll('details').forEach((det,i)=>det.open=!!opened[i])
  if($('yourBid')){if(previous&&same)$('yourBid').value=previous;if(editing&&same){$('yourBid').focus({preventScroll:true});$('yourBid').setSelectionRange(pos,pos)}calcBid()}
+ if(focusedDeal&&!filtered.includes(x))panel.querySelector('.inside').insertAdjacentHTML('afterbegin','<p class="gold">Выбранный флип сейчас вне фильтров.</p>')
+ if(same)panel.scrollTop=scroll
  panel.dataset.prev=selected
 }
 function plan(x,previewOnly=false){

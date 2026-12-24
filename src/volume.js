@@ -38,7 +38,7 @@ function refreshPurchaseOrder(reset=false){
  volumeTimer=null
  if(sort==='buys'||sort==='combined'){
    if(reset)page=0
-   if(reset||!document.body.classList.contains('detailOpen'))selected=''
+   if(!focusedDeal&&(reset||!document.body.classList.contains('detailOpen')))selected=''
    render()
  }
  if($('goals').open&&$('goalsSort').value==='buys')drawGoals(reset)

@@ -117,10 +117,11 @@ async function clipboard(t){
 }
 function activateRow(i){
  chosen=filtered[page*per+i];if(!chosen)return
- selected=chosen.key
+ selected=chosen.key;focusDeal(chosen)
  document.querySelectorAll('[data-row]').forEach(r=>{const active=+r.dataset.row===i;r.classList.toggle('chosen',active);r.setAttribute('aria-selected',active)})
  details();$('details').scrollTop=0
  if(isMobile())document.body.classList.add('detailOpen')
+ saveView()
 }
 document.addEventListener('click',e=>{
  let btn=e.target.closest('button'),d=btn?.dataset||{},act=d.action
@@ -179,6 +180,7 @@ async function boot(){
  initPlayer()
  initGoals()
  initVolumes()
+ restoreView()
  $('chainRisk').onchange=()=>{selected='';page=0;render()}
  document.querySelectorAll('[data-ico]').forEach(n=>n.innerHTML=ico(n.dataset.ico))
  $('budget').value=fmt(cfg.budget,0)
@@ -192,7 +194,16 @@ async function boot(){
    data=saved?.time>seed.time?saved:seed
  }catch{if(saved)data=saved}
  if(data.mayTime&&Date.now()-data.mayTime>6e5)data.mayTime=0
+ viewReady=true
  loading=true;recalc();loading=false
+ if(restoredView){
+   const s=restoredView;restoredView=null
+   if(isMobile()&&s.mobile)document.body.classList.add('detailOpen')
+   $('details').querySelectorAll('details').forEach((el,i)=>el.open=!!s.open[i])
+   $('details').scrollTop=s.scroll
+   window.scrollTo(0,s.y)
+   saveView()
+ }
  refresh()
  setInterval(()=>{status();if(cfg.auto&&Date.now()-lastAttempt>=60000)refresh()},1000)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg.auto)refresh()})
