@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self' http://127.0.0.1:37642 https://api.hypixel.net https://lb.tricked.dev https://sky.coflnet.com; base-uri 'none'; form-action 'none'">
+<title>SkyFlip · Сканер Hypixel SkyBlock</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2354e8b3' d='M1 5L8 1L15 5V12L8 16L1 12Z'/%3E%3Cpath fill='%230c795e' d='M8 9L15 5V12L8 16Z'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style></head>
+<body>
+<header><div class="wrap head">
+<div class="brand"><svg width="35" height="37" viewBox="0 0 36 38" aria-hidden="true"><path fill="#29c696" d="M2 10 18 1l16 9v18l-16 9-16-9Z"/><path fill="#5bf3bc" d="M2 10 18 1l16 9-16 9Z"/><path fill="#188f7b" d="m18 19 16-9v18l-16 9Z"/><path d="m11 10 7-4 7 4-7 4Z" fill="#c3ffdf"/><path d="m2 18 9 5v5l-9-5Zm22 4 10-6v5l-10 6Z" fill="#101720"/></svg>Sky<span>Flip</span></div>
+<nav id="nav" aria-label="Разделы"></nav>
+<div class="tools"><button id="profileBtn" type="button" class="btn" data-action="profile" aria-label="Мой профиль SkyBlock">Профиль</button><span id="status" role="status">Загрузка…</span>
+<button class="icon" data-action="refresh" title="Обновить цены" aria-label="Обновить цены" data-ico="refresh"></button>
+<button class="icon" data-action="settings" title="Настройки" aria-label="Настройки" data-ico="gear"></button>
+<button class="icon help" data-action="help" title="Справка" aria-label="Справка" data-ico="help"></button></div></div></header>
+<main class="wrap">
+<div id="alerts" aria-live="polite"></div>
+<section class="hero"><div class="landscape"><!--ART--></div>
+<div class="heroText"><div class="eyebrow">HYPIXEL <i></i> SKYBLOCK</div>
+<h1 id="heading">Сканер флипов</h1><div id="subtitle">Получаю цены с Bazaar…</div></div>
+<div id="money"><label for="budget">Бюджет, монет</label><div class="budget">
+<svg width="22" height="22" viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ea9436" d="M6 1h8v2h3v3h2v9h-2v2h-3v2H6v-2H3v-2H1V6h2V3h3Z"/><path fill="#ffda54" d="M6 1h8v2h3v3h2v7h-2v2h-3v2H6v-2H3v-2H1V6h2V3h3Z"/><path fill="#fff4a5" d="M6 2h7v2H6v2H4v5H2V6h2V4h2Z"/><path fill="#e29827" d="M8 5h5v2h-2v4h2v2H7v-2h2V7H8Z"/></svg>
+<input id="budget" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="10 000 000"><button class="flat" data-ico="down" data-action="presets" aria-label="Выбрать бюджет" aria-expanded="false"></button>
+<div id="presets" hidden></div></div></div></section>
+<div class="bar"><div id="tabs"></div><div class="actions">
+<label class="search"><span data-ico="search"></span><input id="search" type="search" placeholder="Поиск предмета" aria-label="Поиск по названию или ID" maxlength="100"><kbd>/</kbd></label>
+<button class="btn" id="filterBtn" data-action="filters"><span data-ico="filter"></span>Фильтры<b id="filterN" hidden></b></button>
+<button class="btn" id="goalsBtn" aria-haspopup="dialog" aria-controls="goals" aria-label="Что прокачать"><span data-ico="climb"></span><span>Что прокачать</span></button></div></div>
+<div id="chainBar"><button class="chip" data-tab="chain" id="chainBtn" aria-pressed="false"><span data-ico="craft"></span> Цепочки крафта</button><div id="chips"></div><div id="periodBar"><small id="periodInfo"></small></div></div>
+<div id="chainNote" hidden><label class="toggle"><input type="checkbox" id="chainRisk" checked>Показывать также сделки с повышенным риском</label><small>Включены Bazaar, NPC и аукцион. Значок ⚠ отмечает риск. Цена BIN не гарантирует продажу.</small></div><div id="profileLine" hidden></div>
+<div class="layout">
+<section class="panel results">
+<div class="tableBox"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
+<div id="empty" hidden></div>
+<div class="pagination" id="pager"></div>
+</section>
+<aside id="details" class="panel"></aside>
+</div>
+<footer><span id="stamp"></span><button class="link" data-action="help">Как считаются цены и прибыль?</button></footer>
+</main>
+<dialog id="modal"><div class="dialogTitle"><h2 id="modalTitle"></h2><button data-ico="x" class="icon" data-action="close" aria-label="Закрыть"></button></div>
+<form id="editor"><div id="fields"></div><div id="modalButtons"></div></form></dialog>
+<dialog id="playerModal" aria-labelledby="playerHeading">
+<div class="dialogTitle"><h2 id="playerHeading">Мой профиль SkyBlock</h2><button class="icon" id="playerClose" data-ico="x" aria-label="Закрыть"></button></div>
+<div class="playerBody">
+<small id="publicHint" hidden>Для поиска по нику запустите SkyFlip.cmd из распакованного проекта. Здесь можно импортировать уровни из JSON.</small><form id="nameForm" autocomplete="off">
+<label class="field" for="playerName">Ник Minecraft Java</label>
+<div class="nameRow"><input id="playerName" placeholder="Введите свой ник" maxlength="16" spellcheck="false" autocapitalize="none" pattern="[a-zA-Z0-9_]{1,16}" required><button id="lookupBtn" type="submit" class="btn primary">Загрузить</button></div>
+<small>Ник проверяет Mojang. По идентификатору игрока <a href="https://github.com/tianiste/SkyProgression-API" target="_blank" rel="noopener noreferrer">SkyProgression</a> запрашивает открытые данные SkyBlock. Пароль и ключ не нужны.</small>
+</form>
+<button class="link" id="restoreBundled" type="button" hidden>Открыть уровни из этой копии SkyFlip</button>
+<div id="playerError" role="status" hidden></div>
+<div id="playerPreview" hidden></div>
+<div class="fileRow"><button id="importLevels" class="link" type="button">Импорт уровней</button><input id="levelFile" type="file" accept=".json" hidden><button id="exportLevels" class="link" type="button" hidden>Скачать уровни</button></div>
+</div>
+<div class="dialogTitle playerActions"><button type="button" class="link" id="forgetPlayer" hidden>Забыть профиль</button><button type="button" class="btn primary" id="usePlayer" disabled>Показать мои крафты</button></div>
+</dialog>
+<dialog id="goals" aria-labelledby="goalsTitle">
+<div class="goalsHead">
+ <div class="spread">
+  <h2 id="goalsTitle"><span data-ico="climb"></span>Что прокачать</h2>
+  <button type="button" class="icon" id="goalsClose" aria-label="Закрыть панель" data-ico="x"></button>
+ </div>
+ <div class="goalsMeta"><button id="goalsPlayer" type="button"></button><span id="goalsBudget"></span></div>
+ <div id="goalsTabs" role="group" aria-label="Виды сделок">
+  <button data-group="locked" aria-pressed="true">Прокачать</button>
+  <button data-group="ready" aria-pressed="false">Доступно</button>
+  <button data-group="direct" aria-pressed="false">Без крафта</button>
+ </div>
+ <div class="goalsTools">
+  <select id="goalsSort" aria-label="Сортировка сделок">
+   <option value="gain">По прибыли</option><option value="gap">Меньше уровней</option><option value="roi">По ROI</option>
+  </select>
+  <select id="goalsKind" aria-label="Вид требования">
+   <option value="all">Все условия</option><option value="collection">Коллекции</option><option value="slayer">Slayer</option><option value="skill">Навыки</option><option value="open">Без условий</option>
+  </select>
+  <select id="goalsMarket" aria-label="Куда продать">
+   <option value="all">Все рынки</option><option value="bz">Bazaar</option><option value="npc">NPC</option><option value="ah">Аукцион</option>
+  </select>
+ </div>
+ <label class="goalsLimits" id="goalsLimitLabel" hidden><input id="goalsLimits" type="checkbox"><span id="goalsLimitText"></span></label>
+</div>
+<div id="goalsBody">
+ <div id="goalsNotice"></div>
+ <div class="goalsCaption spread"><span id="goalsCount" role="status"></span><span>Чистая прибыль за партию</span></div>
+ <div id="goalsRows"></div>
+ <button type="button" id="goalsMore" class="btn" hidden>Показать ещё</button>
+ <div id="goalsUnknown"></div>
+</div>
+<div id="goalsFooter"></div>
+<span id="goalsToast" role="status"></span>
+</dialog>
+<div id="toast" role="status"></div>
+<script>/*ENGINE*/</script>
+<script>const CAT=/*CATALOG*/;const SNAP='/*SNAP*/';</script>
+<script>/*ICONS*/
+/*APP*/</script>
+<!-- Recipe data from NotEnoughUpdates/NotEnoughUpdates-REPO
+LICENSE_NEU
+-->
+</body></html>

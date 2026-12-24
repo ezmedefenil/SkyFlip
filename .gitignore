@@ -1,0 +1,6 @@
+/outputs/
+node_modules/
+.env*
+*.log
+my-progress.json
+SkyFlip-*.json
