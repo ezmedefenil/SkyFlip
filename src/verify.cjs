@@ -46,3 +46,15 @@ for(const mode of ['mixed','instant','orders','bid','offer'])for(const budget of
 }
 console.log('PASS · simulation and fee checks +',total,'computed deals, 15 mode/budget combinations.')
 
+const binRecipe={id:'UPGRADE',n:1,input:{BASE:1,IN:2},binInputs:['BASE']}
+const viaBin=(base=1000,budget=100000,mode='mixed')=>compute({...fixture,bin:{BASE:base,UPGRADE:30000}},rates({...defaults,budget,mode}),{meta:{},recipes:[binRecipe],dark:[]}).all.find(x=>x.id==='UPGRADE')
+assert.equal(viaBin().cost,1004)
+assert.equal(viaBin().gross,28500)
+assert.equal(viaBin().gain,28500-1004-285-1200)
+assert.equal(viaBin().t,1)
+assert.equal(viaBin(0),undefined)
+assert.equal(viaBin(-5),undefined)
+assert.equal(viaBin(NaN),undefined)
+assert.equal(viaBin(1000,2488),undefined)
+assert.equal(viaBin(1000,100000,'instant'),undefined)
+console.log('PASS · BIN purchase, sale margin, fees, missing and invalid prices')

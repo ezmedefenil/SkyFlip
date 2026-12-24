@@ -80,7 +80,7 @@ function goalCard(row,index,rows){
   <button class="goalSummary" data-deal="${esc(x.key)}" aria-expanded="${open}" ${open?'aria-controls="'+planId+'"':''}>
     <div class="goalTop">
      <span class="goalRank">${rank}</span>${itemIcon(x.id)}
-     <div class="goalProduct"><strong>${heading}</strong><small>${fmt(x.qty,0)} шт. → ${route}</small></div>
+     <div class="goalProduct"><strong>${heading}</strong><small>${fmt(x.qty,0)} шт. → ${x.usesBin?'из BIN → ':''}${route}</small></div>
      <div class="goalGain"><strong title="+${fmt(x.gain)}">+${short(x.gain)}</strong><small>ROI ${pct(x.roi)}</small></div>
     </div>
     ${goalLine(row)}

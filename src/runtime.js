@@ -8,7 +8,7 @@ function status(){
  if(data.time&&loading&&offline)alerts.push('Обновляю цены. Пока показан сохранённый снимок от '+localDate(data.time)+' '+localTime(data.time)+'.')
  if(data.time&&!loading&&offline)alerts.push((old?'Цены устарели. ':'Нет связи с Bazaar. ')+'Показан сохранённый снимок от '+localDate(data.time)+' '+localTime(data.time)+'. Не используйте его для сделки без проверки в игре.'+(netErr?' '+esc(netErr):''))
  if(!data.time&&netErr)alerts.push('Нет данных Bazaar. Проверьте подключение к сети. '+esc(netErr))
- if((tab==='ah'||tab==='chain'||mode==='dark')&&(binErr||now-data.binTime>6e5)&&!loading)alerts.push('Данные минимального BIN не обновились. Оценки AH могут быть устаревшими.')
+ if((tab==='ah'||tab==='base'||tab==='chain'||mode==='dark')&&(binErr||now-data.binTime>6e5)&&!loading)alerts.push('Данные минимального BIN не обновились. Оценки AH могут быть устаревшими.')
  if(cfg.derpy==='auto'&&mayorErr&&live)alerts.push('Не удалось обновить сведения о мэре. Проверьте налоги Derpy в настройках.')
  if(c.mult===4)alerts.push('Учитываются повышенные налоги Derpy ×4.')
  if(Object.keys(limits).some(meets)&&live&&!old)alerts.push('Цена достигнута · '+Object.keys(limits).filter(meets).map(k=>esc(nameOf(k))).join(', ')+' '+action('favorites','В избранное','','link'))
@@ -22,7 +22,7 @@ function status(){
    }
  }
  const wait=Math.max(0,60-Math.floor((now-lastAttempt)/1000))
- $('stamp').textContent=(data.time?'Bazaar · '+localDate(data.time)+' '+localTime(data.time)+'   /   ':'')+(cfg.auto?'Проверка через '+wait+' с':'Автообновление выключено')+'   /   Налог '+pct(c.rate*100)+(tab==='ah'||mode==='dark'?'   /   BIN загружен '+(data.binTime?localTime(data.binTime):'—'):'')
+ $('stamp').textContent=(data.time?'Bazaar · '+localDate(data.time)+' '+localTime(data.time)+'   /   ':'')+(cfg.auto?'Проверка через '+wait+' с':'Автообновление выключено')+'   /   Налог '+pct(c.rate*100)+(tab==='ah'||tab==='base'||mode==='dark'?'   /   BIN загружен '+(data.binTime?localTime(data.binTime):'—'):'')
  if($('darktime')){
    let t=new Date();t.setMinutes(55,0,0);if(+t<now)t.setHours(t.getHours()+1)
    const secs=Math.ceil((+t-now)/1000)
@@ -129,9 +129,9 @@ document.addEventListener('click',e=>{
  if(d.nav)return switchView(d.nav)
  if(d.tab){
    page=0;selected=''
-   if(d.tab==='chain'&&tab==='chain')tab='all'
+   if(['chain','base'].includes(d.tab)&&tab===d.tab)tab='all'
    else if(d.tab==='now'){cfg.mode=cfg.mode==='instant'?'mixed':'instant';tab='all'}
-   else{tab=d.tab;if(['all','flip','ah'].includes(tab)&&cfg.mode==='instant')cfg.mode='mixed'}
+   else{tab=d.tab;if(['all','flip','ah','base'].includes(tab)&&cfg.mode==='instant')cfg.mode='mixed'}
    save();recalc();return
  }
  if(d.budget)return setBudget(d.budget)

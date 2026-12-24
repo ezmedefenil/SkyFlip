@@ -131,7 +131,7 @@ body:has(#goals[open]){overflow:hidden}
 #chainBar{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:13px}
 #chainBar:has(#chainBtn[hidden]):has(#chips:empty){display:none}
 #chainBar #chips{margin:0}
-#chainBtn{display:inline-flex;align-items:center;gap:6px;border:1px solid #354860;color:var(--blue);font-weight:600}
-#chainBtn[aria-pressed=true],#chainBtn:hover{background:#213958;color:#bcd8ff;border-color:#6085af}
+:is(#chainBtn,#baseBtn){display:inline-flex;align-items:center;gap:6px;border:1px solid #354860;color:var(--blue);font-weight:600}
+:is(#chainBtn,#baseBtn)[aria-pressed=true],:is(#chainBtn,#baseBtn):hover{background:#213958;color:#bcd8ff;border-color:#6085af}
 #chainNote{margin-bottom:13px;color:var(--amber);font-size:13px}
 #chainNote small{margin:4px 0 0 26px}

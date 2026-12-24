@@ -82,7 +82,7 @@ function drawProfile(){
  btn.classList.toggle('linked',!!p)
  btn.title=p?account.name+' · '+p.title:'Мой профиль SkyBlock'
  const line=$('profileLine')
- line.hidden=!p||mode!=='scan'||!cfg.myCrafts||!['all','craft','ah','chain'].includes(tab)
+ line.hidden=!p||mode!=='scan'||!cfg.myCrafts||!['all','craft','ah','chain','base'].includes(tab)
  if(line.hidden)return
  const alerts=profileWarnings(p)
  const stamp=localDate(account.time)+' '+localTime(account.time)

@@ -46,12 +46,14 @@ function nav(){
  $('nav').innerHTML=Object.entries(sections).map(([k,[n,,g]])=>`<button data-nav="${k}" class="${mode===k?'on':''}" ${mode===k?'aria-current="page"':''}>${ico(g,17)}${n}${k==='fav'&&favs.size?'<b>'+favs.size+'</b>':''}</button>`).join('')
  $('heading').textContent=sections[mode][1]
  $('tabs').innerHTML=mode==='scan'?Object.entries({...kinds,now:['Сразу','bolt']}).map(([k,[n,g]])=>`<button data-tab="${k}" class="${(tab===k&&!(k==='all'&&cfg.mode==='instant'))||(k==='now'&&cfg.mode==='instant')?'on':''}" aria-pressed="${k==='now'?cfg.mode==='instant':tab===k&&!(k==='all'&&cfg.mode==='instant')}">${ico(g,17)}${n}</button>`).join(''):mode==='dark'?'<span class="mut" id="darktime"></span>':`<span class="mut">${mode==='fav'?'Ценовые оповещения работают при открытой странице':'Мгновенные цены за 1 шт. до комиссии'}</span>`
+ $('baseBtn').hidden=mode!=='scan'
+ $('baseBtn').setAttribute('aria-pressed',String(tab==='base'))
  $('chainBtn').hidden=mode!=='scan'
  $('chainBtn').setAttribute('aria-pressed',String(tab==='chain'))
- $('chainNote').hidden=tab!=='chain'||mode!=='scan'
+ $('chainNote').hidden=!['base','chain'].includes(tab)||mode!=='scan'
  $('filterBtn').hidden=mode!=='scan'&&mode!=='dark'
  const relevant=mode==='dark'?['minimum','roi']:filterKeys
- let changed=relevant.filter(k=>!(tab==='chain'&&k==='hideRisk')&&cfg[k]!==defaults[k]&&!(k==='mode'&&cfg.mode==='instant'))
+ let changed=relevant.filter(k=>!(['chain','base'].includes(tab)&&k==='hideRisk')&&cfg[k]!==defaults[k]&&!(k==='mode'&&cfg.mode==='instant'))
  $('filterN').hidden=!changed.length
  $('filterN').textContent=changed.length
  const chips={mode:optionModes[cfg.mode],minimum:'Прибыль от '+fmt(cfg.minimum),vol:'Объём от '+fmt(cfg.vol),roi:'ROI от '+pct(cfg.roi),hideRisk:'С повышенным риском',openCrafts:'Без требований к крафту'}
@@ -64,10 +66,10 @@ function render(){
  nav()
  let needle=norm($('search').value)
  let base=mode==='scan'?model.all.filter(x=>
-   (tab==='chain'?!!x.formula?.steps:tab==='all'?x.kind!=='ah':x.kind===tab)&&
+   (tab==='base'?x.usesBin:tab==='chain'?!!x.formula?.steps:tab==='all'?x.kind!=='ah':x.kind===tab)&&
    (!cfg.openCrafts||!x.formula||(x.formula.steps||[x.formula]).every(part=>part.access==='open'))&&
    (!cfg.myCrafts||!x.formula||canCraft(x.formula,activeProfile()))&&
-   meetsThresholds(x)&&(!x.reason.length||(tab==='chain'?$('chainRisk').checked:!cfg.hideRisk))
+   meetsThresholds(x)&&(!x.reason.length||(['chain','base'].includes(tab)?$('chainRisk').checked:!cfg.hideRisk))
  ):mode==='dark'?model.dark:mode==='fav'?model.prices.filter(x=>favs.has(x.id)):model.prices
  const matches=k=>norm(k).includes(needle)||norm(nameOf(k)).includes(needle)
  filtered=base.filter(x=>!needle||matches(x.id)||x.ins?.some(y=>matches(y.id))||x.formula?.steps?.some(y=>matches(y.id)))
@@ -90,7 +92,7 @@ function render(){
  $('thead').innerHTML='<tr><th>'+(mode==='dark'||mode==='scan'&&tab==='ah'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + (mode==='market'||mode==='fav'?'<button data-sort="buys" class="'+(sort==='buys'?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>':'Куплено') + '</th></tr>'
  $('rows').innerHTML=arr.map((x,i)=>{
    const id=x.id, title=esc(nameOf(id)), risk=x.reason?.length
-   let sub=mode==='scan'?(x.formula?.steps?'Шагов '+x.formula.steps.length+' · ':fmt(x.qty)+' шт. · ')+(x.dest==='npc'?'к NPC':x.dest==='ah'?'BIN':x.listed?'оффер':x.ordered?'ордер':'сразу'):mode==='dark'?(x.bz?'Bazaar':x.ref?'Auction House':'Нет цены'):meets(id)?'<span class="green">Цель достигнута</span>':limits[id]?ico('bell',12)+' Цена отслеживается':esc(id)
+   let sub=mode==='scan'&&x.usesBin?'BIN → крафт → '+(x.dest==='ah'?'BIN':x.dest==='npc'?'NPC':'Bazaar'):mode==='scan'?(x.formula?.steps?'Шагов '+x.formula.steps.length+' · ':fmt(x.qty)+' шт. · ')+(x.dest==='npc'?'к NPC':x.dest==='ah'?'BIN':x.listed?'оффер':x.ordered?'ордер':'сразу'):mode==='dark'?(x.bz?'Bazaar':x.ref?'Auction House':'Нет цены'):meets(id)?'<span class="green">Цель достигнута</span>':limits[id]?ico('bell',12)+' Цена отслеживается':esc(id)
    const money=(v,cls='',precision=false)=>`<td class="${cls}" title="${fmt(v)}">${v==null?'—':(precision&&v<1e5?fmt(v):short(v))}</td>`
    const result=mode==='scan'?`<td class="minor">${pill(x.kind,x.kind==='ah'?'AH':null)}</td>${money(x.spent,'minor')}<td class="pos strong" title="+${fmt(x.gain)}">+${short(x.gain)}</td><td class="pos">${pct(x.roi)}</td>`:mode==='dark'?money(x.start,'minor')+money(x.ref,'minor')+money(x.net)+money(x.ceiling,x.ceiling>=x.start?'green':'mut'):money(x.ask||null,'',true)+money(x.bid||null,'',true)+money(x.npc||null,'minor',true)
    return `<tr data-row="${i}" tabindex="0" aria-selected="${x.key===selected}" class="${x.key===selected?'chosen':''}"><td>${mode==='dark'||!data.p[id]?'':favBtn(id)}</td><td><div class="item">${itemIcon(id)}<div class="txt" title="${title} · ${esc(id)}"><span>${risk?'<i class="gold">'+ico('warn',14)+'</i> ':''}${title}</span><small>${sub}</small></div></div></td>${result}<td class="volumeCell">${volumeMark(id)}</td></tr>`
@@ -122,9 +124,12 @@ function plan(x,previewOnly=false){
  const {id,qty,ordered,listed,dest,formula:r,ins,spent,cost,post,claim,gross,gain}=x
  const ah=dest==='ah',npc=dest==='npc', needsWait=ordered||listed||ah
  const sell=npc?'Продать NPC':ah?'Выставить BIN':listed?'Создать Sell Offer':'Продать сразу'
+ const firstBz=ins.find(y=>!y.bin)
+ const binCost=ins.filter(y=>y.bin).reduce((n,y)=>n+y.n*y.price,0)
  const oneIns=ins.map(y=>{
+   if(y.bin)return '<p><span class="gold">AH · BIN</span> '+esc(nameOf(y.id))+' <b>'+fmt(y.n)+' × '+fmt(y.price)+'</b> '+copyBtn(nameOf(y.id),'Скопировать название для AH')+'</p>'
    const n=x.parts?x.parts.need[y.id]:x.t*y.n, price=ordered?y.price:fill(y.p.asks,n)/n
-   return `<p>${r?esc(nameOf(y.id))+' ':''}<b>${fmt(n)} × ${fmt(price,3)}</b> ${copyBtn(r?bazCmd(y.id):String(Math.round(price*1000)/1000),r?'Скопировать '+bazCmd(y.id):'Скопировать цену за штуку')}</p>`
+   return `<p>${x.usesBin?'<span class="green">Bazaar</span> ':''}${r?esc(nameOf(y.id))+' ':''}<b>${fmt(n)} × ${fmt(price,3)}</b> ${copyBtn(r?bazCmd(y.id):String(Math.round(price*1000)/1000),r?'Скопировать '+bazCmd(y.id):'Скопировать цену за штуку')}</p>`
  }).join('')
  const markers=['#61d9fa','#ffd277','#d19bff','#78ebae','#ff827d','#e3e9a3','#e5add2','#94a1ff','#f9af75']
  const marker=k=>ins.length<2?'':'<span class="gemMarker" style="color:'+markers[ins.findIndex(x=>x.id===k)]+'">●</span>'
@@ -136,9 +141,9 @@ function plan(x,previewOnly=false){
  const flowStats=listed||ordered?rowPair('Объём за 7 дн.¹',fmt(x.flow)+' шт.')+'<small>¹ По наименее активной стороне сделки</small>':''
  const exit=listed?rowPair('Если продать сразу',unwind===null?'Нет объёма':plus(unwind*(1-c.rate)-spent)):''
  return `<div class="total"><small>Чистая прибыль за партию</small><div class="spread"><strong>+${fmt(gain)}</strong><b>${pct(x.roi)}</b></div></div>
- <div class="steps">${step(1,ordered?'Создать Buy Order':r?'Купить ингредиенты сразу':'Купить сразу',oneIns+'<small>'+(ordered?'Цена за штуку выше лучшего ордера на 0,1':'Средняя цена с учётом объёма')+'</small>')}${recipe}${step(r?.steps?r.steps.length+2:r?3:2,sell,`<p><b>${fmt(qty)} × ${fmt(unit,3)}</b> ${npc?'':copyBtn(ah?nameOf(id):String(Math.round(unit*1000)/1000),ah?'Скопировать название':'Скопировать цену за штуку')}</p><small>${listed?'На 0,1 ниже текущего предложения':npc?'По фиксированной цене торговца':ah?'Ниже минимального BIN на '+pct(c.margin):'Средняя цена по ордерам на покупку'}</small>`)}</div>
- <div class="breakdown">${rowPair('Покупка',fmt(cost))}${post?rowPair('Публикация BIN','−'+fmt(post)):''}${rowPair('Выручка',fmt(gross))}${rowPair(npc?'Комиссия NPC':ah?'Сбор при получении':'Налог '+pct(c.rate*100),claim?'−'+fmt(claim):'0')}${dest==='bz'?rowPair('Без убытка за 1 шт.',fmt(Math.ceil(breakeven*10)/10)):''}</div>
- ${exit||flowStats?'<details class="metrics"><summary>Оборот и риски</summary>'+exit+flowStats+'</details>':''}${previewOnly?'':'<div class="footActions"><button class="btn primary" data-copy="'+esc(bazCmd(ins[0].id))+'">'+ico('copy',16)+' Копировать /bz</button>'+action('size','Размер партии','','btn')+'</div>'}
+ <div class="steps">${step(1,x.usesBin?(ordered?'Купить по BIN и выставить Buy Order':'Купить ингредиенты'):ordered?'Создать Buy Order':r?'Купить ингредиенты сразу':'Купить сразу',oneIns+(x.usesBin?'<small>Сверьте минимальный BIN, количество и свойства основы перед покупкой. Ставки не учитываются.</small>':'')+'<small>'+(!firstBz?'':ordered?'Цена за штуку выше лучшего ордера на 0,1':'Средняя цена с учётом объёма')+'</small>')}${recipe}${step(r?.steps?r.steps.length+2:r?3:2,sell,`<p><b>${fmt(qty)} × ${fmt(unit,3)}</b> ${npc?'':copyBtn(ah?nameOf(id):String(Math.round(unit*1000)/1000),ah?'Скопировать название':'Скопировать цену за штуку')}</p><small>${listed?'На 0,1 ниже текущего предложения':npc?'По фиксированной цене торговца':ah?'Ниже минимального BIN на '+pct(c.margin):'Средняя цена по ордерам на покупку'}</small>`)}</div>
+ <div class="breakdown">${(x.usesBin?rowPair('Основа · BIN',fmt(binCost))+(firstBz?rowPair('Материалы · Bazaar',fmt(cost-binCost)):''):rowPair('Покупка',fmt(cost)))}${post?rowPair('Публикация BIN','−'+fmt(post)):''}${rowPair('Выручка',fmt(gross))}${rowPair(npc?'Комиссия NPC':ah?'Сбор при получении':'Налог '+pct(c.rate*100),claim?'−'+fmt(claim):'0')}${dest==='bz'?rowPair('Без убытка за 1 шт.',fmt(Math.ceil(breakeven*10)/10)):''}</div>
+ ${exit||flowStats?'<details class="metrics"><summary>Оборот и риски</summary>'+exit+flowStats+'</details>':''}${previewOnly?'':'<div class="footActions"><button class="btn primary" data-copy="'+esc(firstBz?bazCmd(firstBz.id):nameOf(ins[0].id))+'">'+ico('copy',16)+(firstBz?' Копировать /bz':' Название для AH')+'</button>'+action('size','Размер партии','','btn')+'</div>'}
  ${x.reason.map(z=>note(z,true)).join('')}${note(ah?'BIN — цена предложения. Сверьте продажи, улучшения и срок размещения на AH.':needsWait?'Исполнение ордеров может занять время. Проверьте цены перед сделкой.':'Цены могут измениться до покупки. Сверьте итог в окне подтверждения.')}
  ${npc?note('Учитывается остаток лимита NPC из настроек.'):''}`
 }

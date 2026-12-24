@@ -70,13 +70,15 @@ function compute(market,c,cat){
     if(!Number.isFinite(ref)||ref<=0)return
     if(listed&&(ref<=bid(product)||!product.buys))return
     const chain=formula?.steps,rounded=chain?.slice(0,-1).some(r=>r.n>1)
-    const ins=Object.entries(chain?materials(formula,1).need:formula?.input||{[id]:1}).map(([k,n])=>({id:k,n,p:p[k],price:ordered?orderPrice(p[k]):ask(p[k])}))
-    if(ins.some(x=>!x.price||!x.p||(ordered&&(!x.p.sells||(ask(x.p)&&x.price>=ask(x.p))))))return
+    const usesBin=!!formula?.binInputs?.length
+    const ins=Object.entries(chain?materials(formula,1).need:formula?.input||{[id]:1}).map(([k,n])=>formula?.binInputs?.includes(k)?{id:k,n,bin:true,price:bin[k]}:{id:k,n,p:p[k],price:ordered?orderPrice(p[k]):ask(p[k])})
+    if(ins.some(x=>x.bin?(!Number.isFinite(x.price)||x.price<=0):!x.price||!x.p||(ordered&&(!x.p.sells||(ask(x.p)&&x.price>=ask(x.p))))))return
     const reason=new Set()
     let max=Math.floor(c.limit/out)
     let flow=trading?Math.floor((listed?product.buys:product.sells)/out):Infinity
     const quota=(week,n)=>Math.max(1,Math.floor(week/7*(c.share/100)/n))
-    if(viaAH)max=Math.min(max,1)
+    if(usesBin&&!ins.some(x=>!x.bin))ordered=false
+    if(viaAH||usesBin)max=Math.min(max,1)
     if(viaNPC)max=Math.min(max,Math.floor(c.npcCap/ref/out))
     if(listed){
       max=Math.min(max,quota(product.buys,out),Math.floor(1e9/ref/out),cat.meta[id]?.[3]?Math.floor(256/out):71680)
@@ -84,6 +86,11 @@ function compute(market,c,cat){
       if(product.meanA&&Math.abs(ask(product)/product.meanA-1)>.25)reason.add('Цена продажи отклоняется от средней по верхним 2% заявок')
     }
     for(const x of ins){
+      if(x.bin){
+        x.cap=x.n
+        if(x.n>1)reason.add('Нужно несколько экземпляров. Проверьте наличие по минимальному BIN')
+        continue
+      }
       const w=ordered?x.p.sells:x.p.buys
       flow=Math.min(flow,Math.floor(w/x.n))
       x.cap=71680
@@ -109,7 +116,7 @@ function compute(market,c,cat){
       for(const x of ins){
         const amount=parts?parts.need[x.id]:x.n*t
         if(amount>x.cap)return null
-        const z=ordered?x.price*amount:fill(x.p.asks,amount)
+        const z=x.bin||ordered?x.price*amount:fill(x.p.asks,amount)
         if(z==null)return null
         cost+=z
       }
@@ -135,7 +142,7 @@ function compute(market,c,cat){
     }
     if((listed||ordered)&&best.roi>80)reason.add('Разница цен больше 80%. Проверьте спрос и очередь')
     if(viaAH&&best.roi>150)reason.add('Высокая наценка BIN. Проверьте реальные продажи')
-    all.push({key:kind+'-'+dest+'-'+id+'-'+idx,id,kind,dest,formula,ins,ordered,listed,flow:flow*out,reason:[...reason],...best})
+    all.push({key:kind+'-'+dest+'-'+id+'-'+idx,id,kind,dest,formula,ins,ordered,listed,usesBin,flow:Number.isFinite(flow)?flow*out:0,reason:[...reason],...best})
   }
   for(const id of keys){
     const q=p[id],a=ask(q),b=bid(q)
