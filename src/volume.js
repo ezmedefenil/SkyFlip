@@ -8,10 +8,29 @@ function showPeriod(){
  for(const el of document.querySelectorAll('[data-period]'))el.setAttribute('aria-pressed',String(el.dataset.period===purchasePeriod))
  $('periodInfo').textContent=purchasePeriod==='day'?'≈ среднее за сутки на Bazaar · AH за 24 ч':'За 7 дней · только покупки'
 }
+let goalVolumeIds=[],volumeTimer
+function purchaseCount(id){
+ return data.p[id]?data.p[id].buys/(purchasePeriod==='day'?7:1):auctionVolumes.get(purchasePeriod+'/'+id)?.value
+}
+function comparePurchases(a,b,descending){
+ const l=purchaseCount(a.id),r=purchaseCount(b.id)
+ if(l==null||r==null)return (l==null)-(r==null)
+ return descending?r-l:l-r
+}
+function refreshPurchaseOrder(reset=false){
+ volumeTimer=null
+ if(sort==='buys'){
+   if(reset)page=0
+   if(reset||!document.body.classList.contains('detailOpen'))selected=''
+   render()
+ }
+ if($('goals').open&&$('goalsSort').value==='buys')drawGoals(reset)
+ paintVolumes()
+}
 function volumeText(id){
  const day=purchasePeriod==='day',bz=data.p[id],key=purchasePeriod+'/'+id
  const a=auctionVolumes.get(key)
- const n=bz?bz.buys/(day?7:1):a?.value
+ const n=purchaseCount(id)
  if(n==null)return [a?'—':'…',a?'Нет данных о покупках на AH':'Загружаю историю AH']
  const prefix=bz&&day?'≈':''
  const full=prefix+fmt(n,2)
@@ -30,6 +49,14 @@ function paintVolumes(){
    el.textContent=text;el.title=title
    if(!data.p[id]&&!volumeRequests.has(key)&&!(auctionVolumes.get(key)?.expires>Date.now()))waiting.add(id)
  }
+ const queue=id=>{
+   const key=purchasePeriod+'/'+id
+   if(!data.p[id]&&!volumeRequests.has(key)&&!(auctionVolumes.get(key)?.expires>Date.now()))waiting.add(id)
+ }
+ if($('goals').open&&$('goalsSort').value==='buys')goalVolumeIds.forEach(queue)
+ if(sort==='buys')filtered.forEach(x=>queue(x.id))
+ showPeriod()
+ if(waiting.size||volumeBusy)$('periodInfo').textContent+=volumePause>Date.now()?' · AH на паузе':' · Загрузка AH…'
  if(volumePause>Date.now())return
  for(const id of waiting){
    if(volumeBusy>=2)break
@@ -42,7 +69,10 @@ async function loadVolume(id,period){
  let value=null
  try{
    const res=await fetch('https://sky.coflnet.com/api/item/price/'+encodeURIComponent(id)+'/history/'+period,{credentials:'omit',signal:AbortSignal.timeout(9500)})
-   if(res.status===429)volumePause=Date.now()+Math.max(60,Number(res.headers.get('Retry-After'))||60)*1000
+   if(res.status===429){
+     volumePause=Date.now()+Math.max(60,Number(res.headers.get('Retry-After'))||60)*1000
+     setTimeout(paintVolumes,volumePause-Date.now()+100)
+   }
    if(!res.ok)throw Error()
    const history=await res.json()
    if(!Array.isArray(history)||!history.length)throw Error()
@@ -56,6 +86,8 @@ async function loadVolume(id,period){
    }
    if(buckets.size)value=[...buckets.values()].reduce((a,b)=>a+b,0)
  }catch{}
+ if(period===purchasePeriod&&!volumeTimer&&(sort==='buys'||$('goals').open&&$('goalsSort').value==='buys'))
+   volumeTimer=setTimeout(refreshPurchaseOrder,1200)
  auctionVolumes.set(key,{value,expires:Date.now()+(value===null?120000:900000)})
  setTimeout(()=>{volumeRequests.delete(key);volumeBusy--;paintVolumes()},250)
 }
@@ -65,7 +97,7 @@ function initVolumes(){
  document.addEventListener('click',e=>{
    const period=e.target.closest('[data-period]')?.dataset.period
    if(!period)return
-   purchasePeriod=period;put('purchasePeriod',period);showPeriod();paintVolumes()
+   purchasePeriod=period;put('purchasePeriod',period);clearTimeout(volumeTimer);refreshPurchaseOrder(true)
  })
  showPeriod()
 }

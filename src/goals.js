@@ -30,7 +30,7 @@ function goalFor(x,p){
 }
 function goalRanking(deals,profile,options){
  const best=new Map(),unknown=new Map()
- const compare=(a,b)=>(options.sort==='gap'?(a.goal.gap??Infinity)-(b.goal.gap??Infinity):0)||
+ const compare=(a,b)=>(options.sort==='buys'?comparePurchases(a.deal,b.deal,true):0)||(options.sort==='gap'?(a.goal.gap??Infinity)-(b.goal.gap??Infinity):0)||
    (options.sort==='roi'?b.deal.roi-a.deal.roi:0)||b.deal.gain-a.deal.gain||a.deal.spent-b.deal.spent||
    a.deal.key.localeCompare(b.deal.key)
  for(const deal of deals){
@@ -121,6 +121,7 @@ function goalNotes(p,options){
 function drawGoals(reset=false){
  const p=activeProfile(),options=goalOptions(),body=$('goalsBody')
  const {rows,unverified}=goalRanking(model.all,p,options)
+ goalVolumeIds=options.sort==='buys'?[...rows,...unverified].map(r=>r.deal.id):[]
  const first=rows.slice(0,goalUI.count)
  const wasOpen=body.querySelector('.goalCard.expanded')
  const oldY=wasOpen?.getBoundingClientRect().top

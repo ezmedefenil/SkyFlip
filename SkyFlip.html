@@ -347,7 +347,7 @@ td:last-child,th:last-child{padding-right:12px}
  </div>
  <div class="goalsTools">
   <select id="goalsSort" aria-label="Сортировка сделок">
-   <option value="gain">По прибыли</option><option value="gap">Меньше уровней</option><option value="roi">По ROI</option>
+   <option value="gain">По прибыли</option><option value="buys">По покупкам</option><option value="gap">Меньше уровней</option><option value="roi">По ROI</option>
   </select>
   <select id="goalsKind" aria-label="Вид требования">
    <option value="all">Все условия</option><option value="collection">Коллекции</option><option value="slayer">Slayer</option><option value="skill">Навыки</option><option value="open">Без условий</option>
@@ -665,6 +665,7 @@ function render(){
  const matches=k=>norm(k).includes(needle)||norm(nameOf(k)).includes(needle)
  filtered=base.filter(x=>!needle||matches(x.id)||x.ins?.some(y=>matches(y.id))||x.formula?.steps?.some(y=>matches(y.id)))
  const compare=(a,b)=>{
+   if(sort==='buys')return comparePurchases(a,b,desc)
    let l=sort==='name'?nameOf(a.id):a[sort],r=sort==='name'?nameOf(b.id):b[sort]
    if(l==null||r==null)return (l==null)-(r==null)
    return (desc?-1:1)*(typeof l==='string'?l.localeCompare(r):l-r)
@@ -680,7 +681,7 @@ function render(){
  const stat=`<b>${fmt(model.prices.length)}</b> на Bazaar<span class="sep">·</span>`
  $('subtitle').innerHTML=mode==='scan'?stat+`Выгодных сделок <b>${fmt(filtered.length)}</b>`:mode==='dark'?'Предел ставки по цене перепродажи':mode==='fav'?`В списке <b>${favs.size}</b><span class="sep">·</span>Оповещений <b>${Object.keys(limits).length}</b>`:stat+`Найдено <b>${fmt(filtered.length)}</b>`
  let cols=mode==='scan'?[['name','Предмет'],['kind','Способ',1],['spent','Вложение',1],['gain','Прибыль'],['roi','ROI']]:mode==='dark'?[['name','Предмет'],['start','Старт',1],['ref','Цена рынка',1],['net','Чистыми'],['ceiling','Ставка до']]:[['name','Предмет'],['ask','Купить'],['bid','Продать'],['npc','NPC',1]]
- $('thead').innerHTML='<tr><th>'+(mode==='dark'||mode==='scan'&&tab==='ah'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + (mode==='market'||mode==='fav'?'<button data-sort="buys" class="'+(sort==='buys'?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>':'Куплено') + '</th></tr>'
+ $('thead').innerHTML='<tr><th>'+(mode==='dark'||mode==='scan'&&tab==='ah'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" '+(sort==='buys'?'aria-sort="'+(desc?'descending':'ascending')+'"':'')+' title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + ('<button data-sort="buys" class="'+(sort==='buys'?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>') + '</th></tr>'
  $('rows').innerHTML=arr.map((x,i)=>{
    const id=x.id, title=esc(nameOf(id)), risk=x.reason?.length
    let sub=mode==='scan'&&x.usesBin?'BIN → крафт → '+(x.dest==='ah'?'BIN':x.dest==='npc'?'NPC':'Bazaar'):mode==='scan'?(x.formula?.steps?'Шагов '+x.formula.steps.length+' · ':fmt(x.qty)+' шт. · ')+(x.dest==='npc'?'к NPC':x.dest==='ah'?'BIN':x.listed?'оффер':x.ordered?'ордер':'сразу'):mode==='dark'?(x.bz?'Bazaar':x.ref?'Auction House':'Нет цены'):meets(id)?'<span class="green">Цель достигнута</span>':limits[id]?ico('bell',12)+' Цена отслеживается':esc(id)
@@ -1106,7 +1107,7 @@ function goalFor(x,p){
 }
 function goalRanking(deals,profile,options){
  const best=new Map(),unknown=new Map()
- const compare=(a,b)=>(options.sort==='gap'?(a.goal.gap??Infinity)-(b.goal.gap??Infinity):0)||
+ const compare=(a,b)=>(options.sort==='buys'?comparePurchases(a.deal,b.deal,true):0)||(options.sort==='gap'?(a.goal.gap??Infinity)-(b.goal.gap??Infinity):0)||
    (options.sort==='roi'?b.deal.roi-a.deal.roi:0)||b.deal.gain-a.deal.gain||a.deal.spent-b.deal.spent||
    a.deal.key.localeCompare(b.deal.key)
  for(const deal of deals){
@@ -1197,6 +1198,7 @@ function goalNotes(p,options){
 function drawGoals(reset=false){
  const p=activeProfile(),options=goalOptions(),body=$('goalsBody')
  const {rows,unverified}=goalRanking(model.all,p,options)
+ goalVolumeIds=options.sort==='buys'?[...rows,...unverified].map(r=>r.deal.id):[]
  const first=rows.slice(0,goalUI.count)
  const wasOpen=body.querySelector('.goalCard.expanded')
  const oldY=wasOpen?.getBoundingClientRect().top
@@ -1300,10 +1302,29 @@ function showPeriod(){
  for(const el of document.querySelectorAll('[data-period]'))el.setAttribute('aria-pressed',String(el.dataset.period===purchasePeriod))
  $('periodInfo').textContent=purchasePeriod==='day'?'≈ среднее за сутки на Bazaar · AH за 24 ч':'За 7 дней · только покупки'
 }
+let goalVolumeIds=[],volumeTimer
+function purchaseCount(id){
+ return data.p[id]?data.p[id].buys/(purchasePeriod==='day'?7:1):auctionVolumes.get(purchasePeriod+'/'+id)?.value
+}
+function comparePurchases(a,b,descending){
+ const l=purchaseCount(a.id),r=purchaseCount(b.id)
+ if(l==null||r==null)return (l==null)-(r==null)
+ return descending?r-l:l-r
+}
+function refreshPurchaseOrder(reset=false){
+ volumeTimer=null
+ if(sort==='buys'){
+   if(reset)page=0
+   if(reset||!document.body.classList.contains('detailOpen'))selected=''
+   render()
+ }
+ if($('goals').open&&$('goalsSort').value==='buys')drawGoals(reset)
+ paintVolumes()
+}
 function volumeText(id){
  const day=purchasePeriod==='day',bz=data.p[id],key=purchasePeriod+'/'+id
  const a=auctionVolumes.get(key)
- const n=bz?bz.buys/(day?7:1):a?.value
+ const n=purchaseCount(id)
  if(n==null)return [a?'—':'…',a?'Нет данных о покупках на AH':'Загружаю историю AH']
  const prefix=bz&&day?'≈':''
  const full=prefix+fmt(n,2)
@@ -1322,6 +1343,14 @@ function paintVolumes(){
    el.textContent=text;el.title=title
    if(!data.p[id]&&!volumeRequests.has(key)&&!(auctionVolumes.get(key)?.expires>Date.now()))waiting.add(id)
  }
+ const queue=id=>{
+   const key=purchasePeriod+'/'+id
+   if(!data.p[id]&&!volumeRequests.has(key)&&!(auctionVolumes.get(key)?.expires>Date.now()))waiting.add(id)
+ }
+ if($('goals').open&&$('goalsSort').value==='buys')goalVolumeIds.forEach(queue)
+ if(sort==='buys')filtered.forEach(x=>queue(x.id))
+ showPeriod()
+ if(waiting.size||volumeBusy)$('periodInfo').textContent+=volumePause>Date.now()?' · AH на паузе':' · Загрузка AH…'
  if(volumePause>Date.now())return
  for(const id of waiting){
    if(volumeBusy>=2)break
@@ -1334,7 +1363,10 @@ async function loadVolume(id,period){
  let value=null
  try{
    const res=await fetch('https://sky.coflnet.com/api/item/price/'+encodeURIComponent(id)+'/history/'+period,{credentials:'omit',signal:AbortSignal.timeout(9500)})
-   if(res.status===429)volumePause=Date.now()+Math.max(60,Number(res.headers.get('Retry-After'))||60)*1000
+   if(res.status===429){
+     volumePause=Date.now()+Math.max(60,Number(res.headers.get('Retry-After'))||60)*1000
+     setTimeout(paintVolumes,volumePause-Date.now()+100)
+   }
    if(!res.ok)throw Error()
    const history=await res.json()
    if(!Array.isArray(history)||!history.length)throw Error()
@@ -1348,6 +1380,8 @@ async function loadVolume(id,period){
    }
    if(buckets.size)value=[...buckets.values()].reduce((a,b)=>a+b,0)
  }catch{}
+ if(period===purchasePeriod&&!volumeTimer&&(sort==='buys'||$('goals').open&&$('goalsSort').value==='buys'))
+   volumeTimer=setTimeout(refreshPurchaseOrder,1200)
  auctionVolumes.set(key,{value,expires:Date.now()+(value===null?120000:900000)})
  setTimeout(()=>{volumeRequests.delete(key);volumeBusy--;paintVolumes()},250)
 }
@@ -1357,7 +1391,7 @@ function initVolumes(){
  document.addEventListener('click',e=>{
    const period=e.target.closest('[data-period]')?.dataset.period
    if(!period)return
-   purchasePeriod=period;put('purchasePeriod',period);showPeriod();paintVolumes()
+   purchasePeriod=period;put('purchasePeriod',period);clearTimeout(volumeTimer);refreshPurchaseOrder(true)
  })
  showPeriod()
 }
