@@ -304,6 +304,8 @@ main.wrap:has(.withPins){width:min(1600px,96%)}
 @media(max-width:620px){.withPins tr>:first-child{width:29px}.dealActions{flex-direction:column}.dealActions button{height:23px}.withPins .item .txt{max-width:24vw}.pinTitle{font-size:11px;padding:6px}}
 
 #mutedBtn:not([hidden]){border:1px solid #354860;color:var(--sub)}#mutedBtn[aria-pressed=true],#mutedBtn:hover{background:#213958;color:#bcd8ff;border-color:#6085af}
+
+#combined{border:1px solid #354860;color:var(--blue);font-weight:600}#combined[aria-pressed=true],#combined:hover{color:var(--mint);background:#194338;border-color:#307863}#combinedInfo:not([hidden]){display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 12px;color:var(--mut);font-size:12px}#minBought{width:98px;background:var(--panel);color:var(--ink);border:1px solid var(--stroke);border-radius:7px;padding:6px}
 </style></head>
 <body>
 <header><div class="wrap head">
@@ -326,8 +328,8 @@ main.wrap:has(.withPins){width:min(1600px,96%)}
 <label class="search"><span data-ico="search"></span><input id="search" type="search" placeholder="Поиск предмета" aria-label="Поиск по названию или ID" maxlength="100"><kbd>/</kbd></label>
 <button class="btn" id="filterBtn" data-action="filters"><span data-ico="filter"></span>Фильтры<b id="filterN" hidden></b></button>
 <button class="btn" id="goalsBtn" aria-haspopup="dialog" aria-controls="goals" aria-label="Что прокачать"><span data-ico="climb"></span><span>Что прокачать</span></button></div></div>
-<div id="chainBar"><button class="chip" data-tab="chain" id="chainBtn" aria-pressed="false"><span data-ico="craft"></span> Цепочки крафта</button><button class="chip" data-tab="base" id="baseBtn" aria-pressed="false"><span data-ico="hammer"></span> Основа с AH</button><button class="chip" data-tab="hidden" id="mutedBtn" hidden>Скрытые</button><div id="chips"></div><div id="periodBar"><small id="periodInfo"></small></div></div>
-<div id="chainNote" hidden><label class="toggle"><input type="checkbox" id="chainRisk" checked>Показывать также сделки с повышенным риском</label><small>Включены Bazaar, NPC и аукцион. Значок ⚠ отмечает риск. Цена BIN не гарантирует продажу.</small></div><div id="profileLine" hidden></div>
+<div id="chainBar"><button class="chip" data-tab="chain" id="chainBtn" aria-pressed="false"><span data-ico="craft"></span> Цепочки крафта</button><button class="chip" data-tab="base" id="baseBtn" aria-pressed="false"><span data-ico="hammer"></span> Основа с AH</button><button class="chip" data-tab="hidden" id="mutedBtn" hidden>Скрытые</button><div id="chips"></div><button id="combined" class="chip" data-sort="combined" aria-pressed="false" title="Равный вес мест по прибыли и числу покупок">Прибыль + покупки</button><div id="periodBar"><small id="periodInfo"></small></div></div>
+<div id="combinedInfo" hidden><label>Куплено от <input id="minBought" type="number" min="0" step="1" placeholder="0"> шт. <span id="buyRange"></span></label><span>Прибыль и покупки имеют равный вес. При равенстве выше прибыль.</span></div><div id="chainNote" hidden><label class="toggle"><input type="checkbox" id="chainRisk" checked>Показывать также сделки с повышенным риском</label><small>Включены Bazaar, NPC и аукцион. Значок ⚠ отмечает риск. Цена BIN не гарантирует продажу.</small></div><div id="profileLine" hidden></div>
 <div class="layout">
 <aside class="panel" id="flipRail" aria-label="Избранные флипы" hidden></aside>
 <section class="panel results"><div id="missingDeals"></div>
@@ -747,13 +749,21 @@ function render(){
  ):mode==='dark'?model.dark:mode==='fav'?model.prices.filter(x=>favs.has(x.id)):model.prices
  const matches=k=>norm(k).includes(needle)||norm(nameOf(k)).includes(needle)
  filtered=base.filter(x=>!needle||matches(x.id)||x.ins?.some(y=>matches(y.id))||x.formula?.steps?.some(y=>matches(y.id)))
+ const combined=mode==='scan'&&sort==='combined'
+ $('combined').hidden=mode!=='scan'
+ $('combined').setAttribute('aria-pressed',String(combined))
+ $('combinedInfo').hidden=!combined
+ $('buyRange').textContent=purchasePeriod==='day'?'за день':'за неделю'
+ purchaseCandidates=combined?filtered:[]
+ const minimumBought=Number($('minBought').value)
+ if(combined&&minimumBought>0)filtered=filtered.filter(x=>purchaseCount(x.id)>=minimumBought)
  const compare=(a,b)=>{
    if(sort==='buys')return comparePurchases(a,b,desc)
    let l=sort==='name'?nameOf(a.id):a[sort],r=sort==='name'?nameOf(b.id):b[sort]
    if(l==null||r==null)return (l==null)-(r==null)
    return (desc?-1:1)*(typeof l==='string'?l.localeCompare(r):l-r)
  }
- filtered.sort(compare)
+ filtered.sort(combined?combinedRanks(filtered):compare)
  page=Math.max(0,Math.min(page,Math.ceil(filtered.length/per)-1))
  const kept=filtered.findIndex(x=>x.key===selected)
  if(kept>=0)page=Math.floor(kept/per)
@@ -765,7 +775,7 @@ function render(){
  const stat=`<b>${fmt(model.prices.length)}</b> на Bazaar<span class="sep">·</span>`
  $('subtitle').innerHTML=mode==='scan'?stat+`${tab==='hidden'?'Скрытые с расчётом':'Выгодных сделок'} <b>${fmt(filtered.length)}</b>`:mode==='dark'?'Предел ставки по цене перепродажи':mode==='fav'?`В списке <b>${favs.size}</b><span class="sep">·</span>Оповещений <b>${Object.keys(limits).length}</b>`:stat+`Найдено <b>${fmt(filtered.length)}</b>`
  let cols=mode==='scan'?[['name','Предмет'],['kind','Способ',1],['spent','Вложение',1],['gain','Прибыль'],['roi','ROI']]:mode==='dark'?[['name','Предмет'],['start','Старт',1],['ref','Цена рынка',1],['net','Чистыми'],['ceiling','Ставка до']]:[['name','Предмет'],['ask','Купить'],['bid','Продать'],['npc','NPC',1]]
- $('thead').innerHTML='<tr><th>'+(mode==='dark'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" '+(sort==='buys'?'aria-sort="'+(desc?'descending':'ascending')+'"':'')+' title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + ('<button data-sort="buys" class="'+(sort==='buys'?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>') + '</th></tr>'
+ $('thead').innerHTML='<tr><th>'+(mode==='dark'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k||combined&&k==='gain'?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" '+(sort==='buys'?'aria-sort="'+(desc?'descending':'ascending')+'"':'')+' title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + ('<button data-sort="buys" class="'+(sort==='buys'||combined?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>') + '</th></tr>'
  $('rows').innerHTML=arr.map((x,i)=>{
    const id=x.id, title=esc(nameOf(id)), risk=x.reason?.length
    let sub=mode==='scan'&&x.usesBin?'BIN → крафт → '+(x.dest==='ah'?'BIN':x.dest==='npc'?'NPC':'Bazaar'):mode==='scan'?(x.formula?.steps?'Шагов '+x.formula.steps.length+' · ':fmt(x.qty)+' шт. · ')+(x.dest==='npc'?'к NPC':x.dest==='ah'?'BIN':x.listed?'оффер':x.ordered?'ордер':'сразу'):mode==='dark'?(x.bz?'Bazaar':x.ref?'Auction House':'Нет цены'):meets(id)?'<span class="green">Цель достигнута</span>':limits[id]?ico('bell',12)+' Цена отслеживается':esc(id)
@@ -774,7 +784,7 @@ function render(){
    return `<tr data-row="${i}" tabindex="0" aria-selected="${x.key===selected}" class="${x.key===selected?'chosen':''}"><td>${mode==='scan'?dealButtons(x):mode==='dark'||!data.p[id]?'':favBtn(id)}</td><td><div class="item">${itemIcon(id)}<div class="txt" title="${title} · ${esc(id)}"><span>${risk?'<i class="gold">'+ico('warn',14)+'</i> ':''}${title}</span><small>${sub}</small></div></div></td>${result}<td class="volumeCell">${volumeMark(id)}</td></tr>`
  }).join('')
  $('empty').hidden=!!arr.length
- if(!arr.length)$('empty').innerHTML=mode==='scan'&&tab==='hidden'?($('missingDeals').children.length?'':needle?'Нет совпадений':'Скрытых флипов пока нет'):!data.time?'<h2>Загружаю рынок…</h2>':mode==='fav'&&!favs.size?ico('star',28)+'<h2>Список пока пуст</h2>Нажмите звёздочку рядом с предметом на Bazaar.'+action('prices','Открыть все цены'):'<h2>Нет совпадений</h2>'+(needle?'Измените запрос или проверьте английское название.':tab==='flip'&&cfg.mode==='instant'?'Для прямого флипа на Bazaar нужны ордера.':tab==='ah'?'Для BIN нужны данные AH и режим с ожиданием продажи.':'Измените бюджет или параметры поиска.')+action('reset','Сбросить фильтры')
+ if(!arr.length)$('empty').innerHTML=combined&&minimumBought>0&&purchaseCandidates.length?'Пока нет сделок с таким числом покупок. Попробуйте снизить минимум.':mode==='scan'&&tab==='hidden'?($('missingDeals').children.length?'':needle?'Нет совпадений':'Скрытых флипов пока нет'):!data.time?'<h2>Загружаю рынок…</h2>':mode==='fav'&&!favs.size?ico('star',28)+'<h2>Список пока пуст</h2>Нажмите звёздочку рядом с предметом на Bazaar.'+action('prices','Открыть все цены'):'<h2>Нет совпадений</h2>'+(needle?'Измените запрос или проверьте английское название.':tab==='flip'&&cfg.mode==='instant'?'Для прямого флипа на Bazaar нужны ордера.':tab==='ah'?'Для BIN нужны данные AH и режим с ожиданием продажи.':'Измените бюджет или параметры поиска.')+action('reset','Сбросить фильтры')
  const total=Math.ceil(filtered.length/per)
  let first=Math.max(0,Math.min(total-5,page-2))
  $('pager').innerHTML=arr.length?`<span>${fmt(page*per+1)}–${fmt(page*per+arr.length)} из ${fmt(filtered.length)}</span><div class="pages"><button data-page="${page-1}" ${page?'':'disabled'} aria-label="Назад">${ico('prev',16)}</button>${Array.from({length:Math.min(total,5)},(_,i)=>`<button data-page="${first+i}" class="${first+i===page?'on':''}">${first+i+1}</button>`).join('')}<button data-page="${page+1}" ${page+1>=total?'disabled':''} aria-label="Далее">${ico('next',16)}</button></div>`:''
@@ -1376,6 +1386,23 @@ function initGoals(){
  }
 }
 
+let purchaseCandidates=[]
+function combinedRanks(rows){
+ const known=rows.filter(x=>purchaseCount(x.id)>0)
+ const scores=new Map()
+ for(const value of [x=>x.gain,x=>purchaseCount(x.id)]){
+   known.sort((a,b)=>value(b)-value(a))
+   let place=0
+   known.forEach((x,i)=>{
+     if(i&&value(x)!==value(known[i-1]))place=i
+     scores.set(x,(scores.get(x)||0)+place)
+   })
+ }
+ return (a,b)=>{
+   const left=scores.get(a)??Infinity,right=scores.get(b)??Infinity
+   return left-right||b.gain-a.gain||comparePurchases(a,b,true)
+ }
+}
 let purchasePeriod=get('purchasePeriod','day')==='week'?'week':'day'
 const auctionVolumes=new Map(),volumeRequests=new Set()
 let volumeBusy=0,volumePause=0
@@ -1397,7 +1424,7 @@ function comparePurchases(a,b,descending){
 }
 function refreshPurchaseOrder(reset=false){
  volumeTimer=null
- if(sort==='buys'){
+ if(sort==='buys'||sort==='combined'){
    if(reset)page=0
    if(reset||!document.body.classList.contains('detailOpen'))selected=''
    render()
@@ -1432,7 +1459,8 @@ function paintVolumes(){
    if(!data.p[id]&&!volumeRequests.has(key)&&!(auctionVolumes.get(key)?.expires>Date.now()))waiting.add(id)
  }
  if($('goals').open&&$('goalsSort').value==='buys')goalVolumeIds.forEach(queue)
- if(sort==='buys')filtered.forEach(x=>queue(x.id))
+ if(sort==='combined')purchaseCandidates.forEach(x=>queue(x.id))
+ else if(sort==='buys')filtered.forEach(x=>queue(x.id))
  showPeriod()
  if(waiting.size||volumeBusy)$('periodInfo').textContent+=volumePause>Date.now()?' · AH на паузе':' · Загрузка AH…'
  if(volumePause>Date.now())return
@@ -1464,7 +1492,7 @@ async function loadVolume(id,period){
    }
    if(buckets.size)value=[...buckets.values()].reduce((a,b)=>a+b,0)
  }catch{}
- if(period===purchasePeriod&&!volumeTimer&&(sort==='buys'||$('goals').open&&$('goalsSort').value==='buys'))
+ if(period===purchasePeriod&&!volumeTimer&&(sort==='combined'||sort==='buys'||$('goals').open&&$('goalsSort').value==='buys'))
    volumeTimer=setTimeout(refreshPurchaseOrder,1200)
  auctionVolumes.set(key,{value,expires:Date.now()+(value===null?120000:900000)})
  setTimeout(()=>{volumeRequests.delete(key);volumeBusy--;paintVolumes()},250)
@@ -1626,6 +1654,10 @@ document.addEventListener('click',e=>{
    put('fav',[...favs]);render();return
  }
  if(d.page!=null){page=Number(d.page);selected='';render();if($('thead').getBoundingClientRect().top<0)document.querySelector('.bar').scrollIntoView({block:'start'});return}
+ if(d.sort==='combined'){
+   sort=sort==='combined'?'gain':'combined'
+   desc=true;selected='';page=0;render();return
+ }
  if(d.sort){desc=d.sort===sort?!desc:!['name','kind'].includes(d.sort);sort=d.sort;selected='';page=0;render();return}
  if(d.clear){cfg[d.clear]=defaults[d.clear];save();page=0;selected='';recalc();return}
  if(!btn&&e.target.closest('[data-row]'))return activateRow(+e.target.closest('[data-row]').dataset.row)
@@ -1644,6 +1676,7 @@ $('editor').addEventListener('submit',e=>{e.preventDefault();applyForm(false)})
 $('budget').addEventListener('change',e=>setBudget(e.target.value))
 $('budget').addEventListener('focus',e=>e.target.select())
 $('budget').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()})
+$('minBought').addEventListener('input',()=>{page=0;selected='';render()})
 $('search').addEventListener('input',()=>{page=0;selected='';render()})
 $('details').addEventListener('input',e=>{if(e.target.id==='yourBid')calcBid()})
 document.addEventListener('keydown',e=>{

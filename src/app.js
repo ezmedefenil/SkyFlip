@@ -133,13 +133,21 @@ function render(){
  ):mode==='dark'?model.dark:mode==='fav'?model.prices.filter(x=>favs.has(x.id)):model.prices
  const matches=k=>norm(k).includes(needle)||norm(nameOf(k)).includes(needle)
  filtered=base.filter(x=>!needle||matches(x.id)||x.ins?.some(y=>matches(y.id))||x.formula?.steps?.some(y=>matches(y.id)))
+ const combined=mode==='scan'&&sort==='combined'
+ $('combined').hidden=mode!=='scan'
+ $('combined').setAttribute('aria-pressed',String(combined))
+ $('combinedInfo').hidden=!combined
+ $('buyRange').textContent=purchasePeriod==='day'?'за день':'за неделю'
+ purchaseCandidates=combined?filtered:[]
+ const minimumBought=Number($('minBought').value)
+ if(combined&&minimumBought>0)filtered=filtered.filter(x=>purchaseCount(x.id)>=minimumBought)
  const compare=(a,b)=>{
    if(sort==='buys')return comparePurchases(a,b,desc)
    let l=sort==='name'?nameOf(a.id):a[sort],r=sort==='name'?nameOf(b.id):b[sort]
    if(l==null||r==null)return (l==null)-(r==null)
    return (desc?-1:1)*(typeof l==='string'?l.localeCompare(r):l-r)
  }
- filtered.sort(compare)
+ filtered.sort(combined?combinedRanks(filtered):compare)
  page=Math.max(0,Math.min(page,Math.ceil(filtered.length/per)-1))
  const kept=filtered.findIndex(x=>x.key===selected)
  if(kept>=0)page=Math.floor(kept/per)
@@ -151,7 +159,7 @@ function render(){
  const stat=`<b>${fmt(model.prices.length)}</b> на Bazaar<span class="sep">·</span>`
  $('subtitle').innerHTML=mode==='scan'?stat+`${tab==='hidden'?'Скрытые с расчётом':'Выгодных сделок'} <b>${fmt(filtered.length)}</b>`:mode==='dark'?'Предел ставки по цене перепродажи':mode==='fav'?`В списке <b>${favs.size}</b><span class="sep">·</span>Оповещений <b>${Object.keys(limits).length}</b>`:stat+`Найдено <b>${fmt(filtered.length)}</b>`
  let cols=mode==='scan'?[['name','Предмет'],['kind','Способ',1],['spent','Вложение',1],['gain','Прибыль'],['roi','ROI']]:mode==='dark'?[['name','Предмет'],['start','Старт',1],['ref','Цена рынка',1],['net','Чистыми'],['ceiling','Ставка до']]:[['name','Предмет'],['ask','Купить'],['bid','Продать'],['npc','NPC',1]]
- $('thead').innerHTML='<tr><th>'+(mode==='dark'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" '+(sort==='buys'?'aria-sort="'+(desc?'descending':'ascending')+'"':'')+' title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + ('<button data-sort="buys" class="'+(sort==='buys'?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>') + '</th></tr>'
+ $('thead').innerHTML='<tr><th>'+(mode==='dark'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k||combined&&k==='gain'?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" '+(sort==='buys'?'aria-sort="'+(desc?'descending':'ascending')+'"':'')+' title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + ('<button data-sort="buys" class="'+(sort==='buys'||combined?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>') + '</th></tr>'
  $('rows').innerHTML=arr.map((x,i)=>{
    const id=x.id, title=esc(nameOf(id)), risk=x.reason?.length
    let sub=mode==='scan'&&x.usesBin?'BIN → крафт → '+(x.dest==='ah'?'BIN':x.dest==='npc'?'NPC':'Bazaar'):mode==='scan'?(x.formula?.steps?'Шагов '+x.formula.steps.length+' · ':fmt(x.qty)+' шт. · ')+(x.dest==='npc'?'к NPC':x.dest==='ah'?'BIN':x.listed?'оффер':x.ordered?'ордер':'сразу'):mode==='dark'?(x.bz?'Bazaar':x.ref?'Auction House':'Нет цены'):meets(id)?'<span class="green">Цель достигнута</span>':limits[id]?ico('bell',12)+' Цена отслеживается':esc(id)
@@ -160,7 +168,7 @@ function render(){
    return `<tr data-row="${i}" tabindex="0" aria-selected="${x.key===selected}" class="${x.key===selected?'chosen':''}"><td>${mode==='scan'?dealButtons(x):mode==='dark'||!data.p[id]?'':favBtn(id)}</td><td><div class="item">${itemIcon(id)}<div class="txt" title="${title} · ${esc(id)}"><span>${risk?'<i class="gold">'+ico('warn',14)+'</i> ':''}${title}</span><small>${sub}</small></div></div></td>${result}<td class="volumeCell">${volumeMark(id)}</td></tr>`
  }).join('')
  $('empty').hidden=!!arr.length
- if(!arr.length)$('empty').innerHTML=mode==='scan'&&tab==='hidden'?($('missingDeals').children.length?'':needle?'Нет совпадений':'Скрытых флипов пока нет'):!data.time?'<h2>Загружаю рынок…</h2>':mode==='fav'&&!favs.size?ico('star',28)+'<h2>Список пока пуст</h2>Нажмите звёздочку рядом с предметом на Bazaar.'+action('prices','Открыть все цены'):'<h2>Нет совпадений</h2>'+(needle?'Измените запрос или проверьте английское название.':tab==='flip'&&cfg.mode==='instant'?'Для прямого флипа на Bazaar нужны ордера.':tab==='ah'?'Для BIN нужны данные AH и режим с ожиданием продажи.':'Измените бюджет или параметры поиска.')+action('reset','Сбросить фильтры')
+ if(!arr.length)$('empty').innerHTML=combined&&minimumBought>0&&purchaseCandidates.length?'Пока нет сделок с таким числом покупок. Попробуйте снизить минимум.':mode==='scan'&&tab==='hidden'?($('missingDeals').children.length?'':needle?'Нет совпадений':'Скрытых флипов пока нет'):!data.time?'<h2>Загружаю рынок…</h2>':mode==='fav'&&!favs.size?ico('star',28)+'<h2>Список пока пуст</h2>Нажмите звёздочку рядом с предметом на Bazaar.'+action('prices','Открыть все цены'):'<h2>Нет совпадений</h2>'+(needle?'Измените запрос или проверьте английское название.':tab==='flip'&&cfg.mode==='instant'?'Для прямого флипа на Bazaar нужны ордера.':tab==='ah'?'Для BIN нужны данные AH и режим с ожиданием продажи.':'Измените бюджет или параметры поиска.')+action('reset','Сбросить фильтры')
  const total=Math.ceil(filtered.length/per)
  let first=Math.max(0,Math.min(total-5,page-2))
  $('pager').innerHTML=arr.length?`<span>${fmt(page*per+1)}–${fmt(page*per+arr.length)} из ${fmt(filtered.length)}</span><div class="pages"><button data-page="${page-1}" ${page?'':'disabled'} aria-label="Назад">${ico('prev',16)}</button>${Array.from({length:Math.min(total,5)},(_,i)=>`<button data-page="${first+i}" class="${first+i===page?'on':''}">${first+i+1}</button>`).join('')}<button data-page="${page+1}" ${page+1>=total?'disabled':''} aria-label="Далее">${ico('next',16)}</button></div>`:''

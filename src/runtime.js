@@ -144,6 +144,10 @@ document.addEventListener('click',e=>{
    put('fav',[...favs]);render();return
  }
  if(d.page!=null){page=Number(d.page);selected='';render();if($('thead').getBoundingClientRect().top<0)document.querySelector('.bar').scrollIntoView({block:'start'});return}
+ if(d.sort==='combined'){
+   sort=sort==='combined'?'gain':'combined'
+   desc=true;selected='';page=0;render();return
+ }
  if(d.sort){desc=d.sort===sort?!desc:!['name','kind'].includes(d.sort);sort=d.sort;selected='';page=0;render();return}
  if(d.clear){cfg[d.clear]=defaults[d.clear];save();page=0;selected='';recalc();return}
  if(!btn&&e.target.closest('[data-row]'))return activateRow(+e.target.closest('[data-row]').dataset.row)
@@ -162,6 +166,7 @@ $('editor').addEventListener('submit',e=>{e.preventDefault();applyForm(false)})
 $('budget').addEventListener('change',e=>setBudget(e.target.value))
 $('budget').addEventListener('focus',e=>e.target.select())
 $('budget').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()})
+$('minBought').addEventListener('input',()=>{page=0;selected='';render()})
 $('search').addEventListener('input',()=>{page=0;selected='';render()})
 $('details').addEventListener('input',e=>{if(e.target.id==='yourBid')calcBid()})
 document.addEventListener('keydown',e=>{

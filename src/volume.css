@@ -43,3 +43,5 @@ main.wrap:has(.withPins){width:min(1600px,96%)}
 @media(max-width:620px){.withPins tr>:first-child{width:29px}.dealActions{flex-direction:column}.dealActions button{height:23px}.withPins .item .txt{max-width:24vw}.pinTitle{font-size:11px;padding:6px}}
 
 #mutedBtn:not([hidden]){border:1px solid #354860;color:var(--sub)}#mutedBtn[aria-pressed=true],#mutedBtn:hover{background:#213958;color:#bcd8ff;border-color:#6085af}
+
+#combined{border:1px solid #354860;color:var(--blue);font-weight:600}#combined[aria-pressed=true],#combined:hover{color:var(--mint);background:#194338;border-color:#307863}#combinedInfo:not([hidden]){display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 12px;color:var(--mut);font-size:12px}#minBought{width:98px;background:var(--panel);color:var(--ink);border:1px solid var(--stroke);border-radius:7px;padding:6px}
