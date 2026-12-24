@@ -29,10 +29,11 @@
 <label class="search"><span data-ico="search"></span><input id="search" type="search" placeholder="Поиск предмета" aria-label="Поиск по названию или ID" maxlength="100"><kbd>/</kbd></label>
 <button class="btn" id="filterBtn" data-action="filters"><span data-ico="filter"></span>Фильтры<b id="filterN" hidden></b></button>
 <button class="btn" id="goalsBtn" aria-haspopup="dialog" aria-controls="goals" aria-label="Что прокачать"><span data-ico="climb"></span><span>Что прокачать</span></button></div></div>
-<div id="chainBar"><button class="chip" data-tab="chain" id="chainBtn" aria-pressed="false"><span data-ico="craft"></span> Цепочки крафта</button><button class="chip" data-tab="base" id="baseBtn" aria-pressed="false"><span data-ico="hammer"></span> Основа с AH</button><div id="chips"></div><div id="periodBar"><small id="periodInfo"></small></div></div>
+<div id="chainBar"><button class="chip" data-tab="chain" id="chainBtn" aria-pressed="false"><span data-ico="craft"></span> Цепочки крафта</button><button class="chip" data-tab="base" id="baseBtn" aria-pressed="false"><span data-ico="hammer"></span> Основа с AH</button><button class="chip" data-tab="hidden" id="mutedBtn" hidden>Скрытые</button><div id="chips"></div><div id="periodBar"><small id="periodInfo"></small></div></div>
 <div id="chainNote" hidden><label class="toggle"><input type="checkbox" id="chainRisk" checked>Показывать также сделки с повышенным риском</label><small>Включены Bazaar, NPC и аукцион. Значок ⚠ отмечает риск. Цена BIN не гарантирует продажу.</small></div><div id="profileLine" hidden></div>
 <div class="layout">
-<section class="panel results">
+<aside class="panel" id="flipRail" aria-label="Избранные флипы" hidden></aside>
+<section class="panel results"><div id="missingDeals"></div>
 <div class="tableBox"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
 <div id="empty" hidden></div>
 <div class="pagination" id="pager"></div>

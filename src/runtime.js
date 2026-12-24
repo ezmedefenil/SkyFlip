@@ -126,6 +126,7 @@ document.addEventListener('click',e=>{
  let btn=e.target.closest('button'),d=btn?.dataset||{},act=d.action
  if(act!=='presets')presets(false)
  if(document.body.classList.contains('detailOpen')&&!e.target.closest('#details,dialog')&&!$('modal').open){document.body.classList.remove('detailOpen');return}
+ if(d.pin||d.mute||d.jump)return manageDeal(d)
  if(d.nav)return switchView(d.nav)
  if(d.tab){
    page=0;selected=''

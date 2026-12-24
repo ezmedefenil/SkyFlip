@@ -282,6 +282,28 @@ td:last-child,th:last-child{padding-right:12px}
 @media(max-width:720px){#periodInfo{font-size:11px}.minor{display:none}.item .txt{max-width:30vw}}
 @media(max-width:520px){#periodBar{width:100%;justify-content:space-between;flex-direction:row-reverse}#periodInfo{flex:1;text-align:right}.item .txt{max-width:25vw}.volumeCell{font-size:10px}td,th{padding:0 3px;font-size:11px}td:last-child,th:last-child{padding-right:5px}.item .pixel{display:none}.item small{overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:380px){.item .txt{max-width:21vw}.periodControls>span{display:none}}
+
+.withPins{grid-template-columns:190px minmax(0,1fr) clamp(330px,26vw,390px);gap:12px}
+main.wrap:has(.withPins){width:min(1600px,96%)}
+#flipRail{max-height:78vh;overflow:auto;position:sticky;top:12px;font-size:12px}
+.pinTitle,.pinEntry,.dealActions{display:flex;align-items:center}
+.pinTitle{padding:14px 10px;gap:6px;font-weight:700;color:var(--amber)}
+.pinTitle span{margin-left:auto;color:var(--mut)}
+#flipRail p,#missingDeals .spread{padding:12px;color:var(--mut);line-height:1.55;margin:0}
+.pinEntry{border-top:1px solid var(--line);align-items:flex-start}
+.pinEntry:hover{background:var(--soft)}
+.pinEntry button:first-child{flex:1;min-width:0;text-align:left;padding:10px 0 10px 10px;font-size:12px;line-height:1.6}
+.pinEntry b,.pinEntry small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinEntry small{color:var(--mut);font-size:11px}
+.dealActions{margin-left:auto;flex:none;justify-content:center}
+.muteDeal{color:var(--mut);width:24px;height:32px;font-size:18px}
+.muteDeal:hover{color:var(--red)}
+.withPins tr>:first-child{width:60px;padding:0}
+@media(max-width:1370px){.withPins{grid-template-columns:168px minmax(0,1fr) 310px}.withPins td,.withPins th{padding-inline:4px}.withPins .item .txt{max-width:12vw}}
+@media(max-width:1190px){.withPins{grid-template-columns:minmax(0,1fr) 310px}#flipRail:not([hidden]){display:flex;position:static;grid-column:1/-1;overflow-x:auto;margin-bottom:10px;align-items:center}.pinEntry{min-width:175px;max-width:175px;border-top:0;border-left:1px solid var(--line)}.pinTitle{flex:none}.withPins .item .txt{max-width:19vw}}
+@media(max-width:620px){.withPins tr>:first-child{width:29px}.dealActions{flex-direction:column}.dealActions button{height:23px}.withPins .item .txt{max-width:24vw}.pinTitle{font-size:11px;padding:6px}}
+
+#mutedBtn:not([hidden]){border:1px solid #354860;color:var(--sub)}#mutedBtn[aria-pressed=true],#mutedBtn:hover{background:#213958;color:#bcd8ff;border-color:#6085af}
 </style></head>
 <body>
 <header><div class="wrap head">
@@ -304,10 +326,11 @@ td:last-child,th:last-child{padding-right:12px}
 <label class="search"><span data-ico="search"></span><input id="search" type="search" placeholder="Поиск предмета" aria-label="Поиск по названию или ID" maxlength="100"><kbd>/</kbd></label>
 <button class="btn" id="filterBtn" data-action="filters"><span data-ico="filter"></span>Фильтры<b id="filterN" hidden></b></button>
 <button class="btn" id="goalsBtn" aria-haspopup="dialog" aria-controls="goals" aria-label="Что прокачать"><span data-ico="climb"></span><span>Что прокачать</span></button></div></div>
-<div id="chainBar"><button class="chip" data-tab="chain" id="chainBtn" aria-pressed="false"><span data-ico="craft"></span> Цепочки крафта</button><button class="chip" data-tab="base" id="baseBtn" aria-pressed="false"><span data-ico="hammer"></span> Основа с AH</button><div id="chips"></div><div id="periodBar"><small id="periodInfo"></small></div></div>
+<div id="chainBar"><button class="chip" data-tab="chain" id="chainBtn" aria-pressed="false"><span data-ico="craft"></span> Цепочки крафта</button><button class="chip" data-tab="base" id="baseBtn" aria-pressed="false"><span data-ico="hammer"></span> Основа с AH</button><button class="chip" data-tab="hidden" id="mutedBtn" hidden>Скрытые</button><div id="chips"></div><div id="periodBar"><small id="periodInfo"></small></div></div>
 <div id="chainNote" hidden><label class="toggle"><input type="checkbox" id="chainRisk" checked>Показывать также сделки с повышенным риском</label><small>Включены Bazaar, NPC и аукцион. Значок ⚠ отмечает риск. Цена BIN не гарантирует продажу.</small></div><div id="profileLine" hidden></div>
 <div class="layout">
-<section class="panel results">
+<aside class="panel" id="flipRail" aria-label="Избранные флипы" hidden></aside>
+<section class="panel results"><div id="missingDeals"></div>
 <div class="tableBox"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
 <div id="empty" hidden></div>
 <div class="pagination" id="pager"></div>
@@ -632,6 +655,65 @@ function toast(t){
 }
 function save(){put('cfg',cfg)}
 function recalc(){c=rates(cfg,data.mayor);model=compute(data,c,CAT);render()}
+const pinnedDeals=new Map(get('pinnedDeals',[])), mutedDeals=new Map(get('mutedDeals',[]))
+const routeCache=new WeakMap()
+function routeId(x){
+ if(!routeCache.has(x)){
+   const f=x.formula,steps=f?.steps|| (f?[f]:[])
+   routeCache.set(x,JSON.stringify([x.kind,x.dest,x.id,steps.map(r=>[r.id,r.n,Object.entries(r.input||{}).sort()]),[...(f?.binInputs||[])].sort()]))
+ }
+ return routeCache.get(x)
+}
+function routeLabel(x){
+ return (x.usesBin?'BIN + крафт':x.formula?.steps?'Цепочка':x.formula?'Крафт':'Базар')+' → '+({bz:'Базар',npc:'NPC',ah:'AH'})[x.dest]
+}
+function dealButtons(x){
+ const k=routeId(x),on=pinnedDeals.has(k),hide=mutedDeals.has(k)
+ const star=on?'Убрать флип из избранного':'В избранные флипы',label=hide?'Вернуть в сканер':'Скрыть флип'
+ return '<div class="dealActions"><button class="fav '+(on?'yes':'')+'" data-pin="'+esc(k)+'" title="'+star+'" aria-label="'+star+'" aria-pressed="'+on+'">'+ico('star',16)+'</button><button class="muteDeal" data-mute="'+esc(k)+'" title="'+label+'" aria-label="'+label+'">'+(hide?'↶':ico('x',14))+'</button></div>'
+}
+function drawPins(){
+ const scan=mode==='scan',rail=$('flipRail'),hidden=$('mutedBtn'),extra=$('missingDeals')
+ hidden.hidden=!scan
+ hidden.setAttribute('aria-pressed',String(tab==='hidden'))
+ hidden.textContent='Скрытые'+(mutedDeals.size?' · '+mutedDeals.size:'')
+ rail.hidden=!scan;rail.parentElement.classList.toggle('withPins',scan)
+ extra.innerHTML=''
+ if(!scan)return
+ const current=new Map(model.all.map(x=>[routeId(x),x]))
+ const list=[]
+ for(const [k,v] of pinnedDeals){
+   if(mutedDeals.has(k))continue
+   const x=current.get(k),label=esc(nameOf(v.id)),attr=esc(k)
+   const allowed=x&&(!cfg.myCrafts||!x.formula||canCraft(x.formula,activeProfile()))&&(!cfg.openCrafts||!x.formula||(x.formula.steps||[x.formula]).every(p=>p.access==='open'))&&meetsThresholds(x)&&(!cfg.hideRisk||!x.reason.length)
+   list.push('<div class="pinEntry"><button data-jump="'+attr+'" '+(!x?'disabled':'')+' title="'+label+' · '+esc(v.note)+'"><b>'+label+'</b><small>'+esc(v.label)+'</small>'+(x?'<strong class="green">+'+short(x.gain)+'</strong> · '+pct(x.roi):'Нет расчёта')+(x&&!allowed?'<small>Вне фильтров</small>':'')+'</button><button class="fav yes" data-pin="'+attr+'" title="Убрать из избранного" aria-label="Убрать '+label+'">'+ico('star',15)+'</button></div>')
+ }
+ const top=rail.scrollTop
+ rail.innerHTML='<div class="pinTitle">'+ico('star',15)+' Избранные <span>'+list.length+'</span></div>'+(list.join('')||'<p>Нажмите ☆ у флипа, чтобы сохранить его здесь.</p>')
+ rail.scrollTop=top
+ if(tab==='hidden')for(const [k,v] of mutedDeals){
+   if(!current.has(k)&&norm(nameOf(v.id)+' '+v.id).includes(norm($('search').value)))
+     extra.insertAdjacentHTML('beforeend','<div class="spread">'+esc(nameOf(v.id)+' · '+v.label)+' · Нет расчёта <button class="link" data-mute="'+esc(k)+'">Вернуть</button></div>')
+ }
+}
+function manageDeal(d){
+ const k=d.pin||d.mute||d.jump,x=model.all.find(r=>routeId(r)===k)
+ if(d.jump){
+   if(!x)return
+   selected=x.key;render()
+   $('details').scrollTop=0
+   if(isMobile())document.body.classList.add('detailOpen')
+   return
+ }
+ const set=d.pin?pinnedDeals:mutedDeals
+ if(set.has(k))set.delete(k)
+ else if(x)set.set(k,{id:x.id,label:routeLabel(x),note:x.ins.map(i=>nameOf(i.id)).join(', ')})
+ if(!put(d.pin?'pinnedDeals':'mutedDeals',[...set]))toast('Не удалось сохранить в браузере')
+ else if(d.mute)toast(set.has(k)?'Флип перенесён в «Скрытые»':'Флип возвращён в сканер')
+ if(d.mute){selected='';document.body.classList.remove('detailOpen')}
+ render()
+}
+
 function nav(){
  drawProfile()
  $('nav').innerHTML=Object.entries(sections).map(([k,[n,,g]])=>`<button data-nav="${k}" class="${mode===k?'on':''}" ${mode===k?'aria-current="page"':''}>${ico(g,17)}${n}${k==='fav'&&favs.size?'<b>'+favs.size+'</b>':''}</button>`).join('')
@@ -655,8 +737,9 @@ function meets(k){const s=limits[k],p=data.p[k];return !!(s&&p&&((s.under&&ask(p
 function meetsThresholds(x){return x.gain>=cfg.minimum&&x.roi>=cfg.roi&&x.flow>=cfg.vol}
 function render(){
  nav()
+ drawPins()
  let needle=norm($('search').value)
- let base=mode==='scan'?model.all.filter(x=>
+ let base=mode==='scan'?model.all.filter(x=>tab==='hidden'?mutedDeals.has(routeId(x)):!mutedDeals.has(routeId(x))&&
    (tab==='base'?x.usesBin:tab==='chain'?!!x.formula?.steps:tab==='all'?x.kind!=='ah':x.kind===tab)&&
    (!cfg.openCrafts||!x.formula||(x.formula.steps||[x.formula]).every(part=>part.access==='open'))&&
    (!cfg.myCrafts||!x.formula||canCraft(x.formula,activeProfile()))&&
@@ -675,29 +758,30 @@ function render(){
  const kept=filtered.findIndex(x=>x.key===selected)
  if(kept>=0)page=Math.floor(kept/per)
  let arr=filtered.slice(page*per,page*per+per)
- chosen=arr.find(x=>x.key===selected)||arr[0]
+ const preview=mode==='scan'&&kept<0&&selected&&model.all.find(x=>x.key===selected&&pinnedDeals.has(routeId(x))&&!mutedDeals.has(routeId(x)))
+ chosen=preview||arr.find(x=>x.key===selected)||arr[0]
  if(document.body.classList.contains('detailOpen')&&selected!==chosen?.key)document.body.classList.remove('detailOpen')
  selected=chosen?.key||''
  const stat=`<b>${fmt(model.prices.length)}</b> на Bazaar<span class="sep">·</span>`
- $('subtitle').innerHTML=mode==='scan'?stat+`Выгодных сделок <b>${fmt(filtered.length)}</b>`:mode==='dark'?'Предел ставки по цене перепродажи':mode==='fav'?`В списке <b>${favs.size}</b><span class="sep">·</span>Оповещений <b>${Object.keys(limits).length}</b>`:stat+`Найдено <b>${fmt(filtered.length)}</b>`
+ $('subtitle').innerHTML=mode==='scan'?stat+`${tab==='hidden'?'Скрытые с расчётом':'Выгодных сделок'} <b>${fmt(filtered.length)}</b>`:mode==='dark'?'Предел ставки по цене перепродажи':mode==='fav'?`В списке <b>${favs.size}</b><span class="sep">·</span>Оповещений <b>${Object.keys(limits).length}</b>`:stat+`Найдено <b>${fmt(filtered.length)}</b>`
  let cols=mode==='scan'?[['name','Предмет'],['kind','Способ',1],['spent','Вложение',1],['gain','Прибыль'],['roi','ROI']]:mode==='dark'?[['name','Предмет'],['start','Старт',1],['ref','Цена рынка',1],['net','Чистыми'],['ceiling','Ставка до']]:[['name','Предмет'],['ask','Купить'],['bid','Продать'],['npc','NPC',1]]
- $('thead').innerHTML='<tr><th>'+(mode==='dark'||mode==='scan'&&tab==='ah'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" '+(sort==='buys'?'aria-sort="'+(desc?'descending':'ascending')+'"':'')+' title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + ('<button data-sort="buys" class="'+(sort==='buys'?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>') + '</th></tr>'
+ $('thead').innerHTML='<tr><th>'+(mode==='dark'?'':ico('star',14))+'</th>'+cols.map(([k,n,minor])=>`<th class="${minor?'minor':''}" ${sort===k?'aria-sort="'+(desc?'descending':'ascending')+'"':''}><button class="${sort===k?'active':''}" data-sort="${k}">${n} ${sort===k?'<span class="'+(desc?'':'up')+'" style="display:inline-block">'+ico('sort',14)+'</span>':''}</button></th>`).join('')+'<th class="volumeCell" '+(sort==='buys'?'aria-sort="'+(desc?'descending':'ascending')+'"':'')+' title="Куплено штук готового предмета. На Bazaar за день показано среднее за неделю.">' + ('<button data-sort="buys" class="'+(sort==='buys'?'active':'')+'">Куплено'+(sort==='buys'?(desc?' ↓':' ↑'):'')+'</button>') + '</th></tr>'
  $('rows').innerHTML=arr.map((x,i)=>{
    const id=x.id, title=esc(nameOf(id)), risk=x.reason?.length
    let sub=mode==='scan'&&x.usesBin?'BIN → крафт → '+(x.dest==='ah'?'BIN':x.dest==='npc'?'NPC':'Bazaar'):mode==='scan'?(x.formula?.steps?'Шагов '+x.formula.steps.length+' · ':fmt(x.qty)+' шт. · ')+(x.dest==='npc'?'к NPC':x.dest==='ah'?'BIN':x.listed?'оффер':x.ordered?'ордер':'сразу'):mode==='dark'?(x.bz?'Bazaar':x.ref?'Auction House':'Нет цены'):meets(id)?'<span class="green">Цель достигнута</span>':limits[id]?ico('bell',12)+' Цена отслеживается':esc(id)
    const money=(v,cls='',precision=false)=>`<td class="${cls}" title="${fmt(v)}">${v==null?'—':(precision&&v<1e5?fmt(v):short(v))}</td>`
    const result=mode==='scan'?`<td class="minor">${pill(x.kind,x.kind==='ah'?'AH':null)}</td>${money(x.spent,'minor')}<td class="pos strong" title="+${fmt(x.gain)}">+${short(x.gain)}</td><td class="pos">${pct(x.roi)}</td>`:mode==='dark'?money(x.start,'minor')+money(x.ref,'minor')+money(x.net)+money(x.ceiling,x.ceiling>=x.start?'green':'mut'):money(x.ask||null,'',true)+money(x.bid||null,'',true)+money(x.npc||null,'minor',true)
-   return `<tr data-row="${i}" tabindex="0" aria-selected="${x.key===selected}" class="${x.key===selected?'chosen':''}"><td>${mode==='dark'||!data.p[id]?'':favBtn(id)}</td><td><div class="item">${itemIcon(id)}<div class="txt" title="${title} · ${esc(id)}"><span>${risk?'<i class="gold">'+ico('warn',14)+'</i> ':''}${title}</span><small>${sub}</small></div></div></td>${result}<td class="volumeCell">${volumeMark(id)}</td></tr>`
+   return `<tr data-row="${i}" tabindex="0" aria-selected="${x.key===selected}" class="${x.key===selected?'chosen':''}"><td>${mode==='scan'?dealButtons(x):mode==='dark'||!data.p[id]?'':favBtn(id)}</td><td><div class="item">${itemIcon(id)}<div class="txt" title="${title} · ${esc(id)}"><span>${risk?'<i class="gold">'+ico('warn',14)+'</i> ':''}${title}</span><small>${sub}</small></div></div></td>${result}<td class="volumeCell">${volumeMark(id)}</td></tr>`
  }).join('')
  $('empty').hidden=!!arr.length
- if(!arr.length)$('empty').innerHTML=!data.time?'<h2>Загружаю рынок…</h2>':mode==='fav'&&!favs.size?ico('star',28)+'<h2>Список пока пуст</h2>Нажмите звёздочку рядом с предметом на Bazaar.'+action('prices','Открыть все цены'):'<h2>Нет совпадений</h2>'+(needle?'Измените запрос или проверьте английское название.':tab==='flip'&&cfg.mode==='instant'?'Для прямого флипа на Bazaar нужны ордера.':tab==='ah'?'Для BIN нужны данные AH и режим с ожиданием продажи.':'Измените бюджет или параметры поиска.')+action('reset','Сбросить фильтры')
+ if(!arr.length)$('empty').innerHTML=mode==='scan'&&tab==='hidden'?($('missingDeals').children.length?'':needle?'Нет совпадений':'Скрытых флипов пока нет'):!data.time?'<h2>Загружаю рынок…</h2>':mode==='fav'&&!favs.size?ico('star',28)+'<h2>Список пока пуст</h2>Нажмите звёздочку рядом с предметом на Bazaar.'+action('prices','Открыть все цены'):'<h2>Нет совпадений</h2>'+(needle?'Измените запрос или проверьте английское название.':tab==='flip'&&cfg.mode==='instant'?'Для прямого флипа на Bazaar нужны ордера.':tab==='ah'?'Для BIN нужны данные AH и режим с ожиданием продажи.':'Измените бюджет или параметры поиска.')+action('reset','Сбросить фильтры')
  const total=Math.ceil(filtered.length/per)
  let first=Math.max(0,Math.min(total-5,page-2))
  $('pager').innerHTML=arr.length?`<span>${fmt(page*per+1)}–${fmt(page*per+arr.length)} из ${fmt(filtered.length)}</span><div class="pages"><button data-page="${page-1}" ${page?'':'disabled'} aria-label="Назад">${ico('prev',16)}</button>${Array.from({length:Math.min(total,5)},(_,i)=>`<button data-page="${first+i}" class="${first+i===page?'on':''}">${first+i+1}</button>`).join('')}<button data-page="${page+1}" ${page+1>=total?'disabled':''} aria-label="Далее">${ico('next',16)}</button></div>`:''
  details();status();paintVolumes()
  if($('goals').open)drawGoals()
 }
-function identity(x){return `<div class="identity">${itemIcon(x.id)}<div><b>${esc(nameOf(x.id))}</b><small>${mode==='scan'?fmt(x.qty)+' шт. · '+(x.kind==='ah'?'Крафт → AH':x.kind==='npc'?'Базар → NPC':x.kind==='craft'?'Крафт → '+(x.dest==='npc'?'NPC':'Базар'):'Базар → Базар'):esc(x.id)}</small></div>${!data.p[x.id]||mode==='dark'?'':favBtn(x.id)}</div>`}
+function identity(x){return `<div class="identity">${itemIcon(x.id)}<div><b>${esc(nameOf(x.id))}</b><small>${mode==='scan'?fmt(x.qty)+' шт. · '+(x.kind==='ah'?'Крафт → AH':x.kind==='npc'?'Базар → NPC':x.kind==='craft'?'Крафт → '+(x.dest==='npc'?'NPC':'Базар'):'Базар → Базар'):esc(x.id)}</small></div>${mode==='scan'?dealButtons(x):!data.p[x.id]||mode==='dark'?'':favBtn(x.id)}</div>`}
 function details(){
  const x=chosen, panel=$('details')
  if(!x){panel.innerHTML='<div class="none">'+ico('scan',30)+'<h2>Нет предмета</h2>Выберите строку, чтобы увидеть расчёт.</div>';return}
@@ -1524,6 +1608,7 @@ document.addEventListener('click',e=>{
  let btn=e.target.closest('button'),d=btn?.dataset||{},act=d.action
  if(act!=='presets')presets(false)
  if(document.body.classList.contains('detailOpen')&&!e.target.closest('#details,dialog')&&!$('modal').open){document.body.classList.remove('detailOpen');return}
+ if(d.pin||d.mute||d.jump)return manageDeal(d)
  if(d.nav)return switchView(d.nav)
  if(d.tab){
    page=0;selected=''

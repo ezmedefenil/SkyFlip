@@ -21,3 +21,25 @@ td:last-child,th:last-child{padding-right:12px}
 @media(max-width:720px){#periodInfo{font-size:11px}.minor{display:none}.item .txt{max-width:30vw}}
 @media(max-width:520px){#periodBar{width:100%;justify-content:space-between;flex-direction:row-reverse}#periodInfo{flex:1;text-align:right}.item .txt{max-width:25vw}.volumeCell{font-size:10px}td,th{padding:0 3px;font-size:11px}td:last-child,th:last-child{padding-right:5px}.item .pixel{display:none}.item small{overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:380px){.item .txt{max-width:21vw}.periodControls>span{display:none}}
+
+.withPins{grid-template-columns:190px minmax(0,1fr) clamp(330px,26vw,390px);gap:12px}
+main.wrap:has(.withPins){width:min(1600px,96%)}
+#flipRail{max-height:78vh;overflow:auto;position:sticky;top:12px;font-size:12px}
+.pinTitle,.pinEntry,.dealActions{display:flex;align-items:center}
+.pinTitle{padding:14px 10px;gap:6px;font-weight:700;color:var(--amber)}
+.pinTitle span{margin-left:auto;color:var(--mut)}
+#flipRail p,#missingDeals .spread{padding:12px;color:var(--mut);line-height:1.55;margin:0}
+.pinEntry{border-top:1px solid var(--line);align-items:flex-start}
+.pinEntry:hover{background:var(--soft)}
+.pinEntry button:first-child{flex:1;min-width:0;text-align:left;padding:10px 0 10px 10px;font-size:12px;line-height:1.6}
+.pinEntry b,.pinEntry small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinEntry small{color:var(--mut);font-size:11px}
+.dealActions{margin-left:auto;flex:none;justify-content:center}
+.muteDeal{color:var(--mut);width:24px;height:32px;font-size:18px}
+.muteDeal:hover{color:var(--red)}
+.withPins tr>:first-child{width:60px;padding:0}
+@media(max-width:1370px){.withPins{grid-template-columns:168px minmax(0,1fr) 310px}.withPins td,.withPins th{padding-inline:4px}.withPins .item .txt{max-width:12vw}}
+@media(max-width:1190px){.withPins{grid-template-columns:minmax(0,1fr) 310px}#flipRail:not([hidden]){display:flex;position:static;grid-column:1/-1;overflow-x:auto;margin-bottom:10px;align-items:center}.pinEntry{min-width:175px;max-width:175px;border-top:0;border-left:1px solid var(--line)}.pinTitle{flex:none}.withPins .item .txt{max-width:19vw}}
+@media(max-width:620px){.withPins tr>:first-child{width:29px}.dealActions{flex-direction:column}.dealActions button{height:23px}.withPins .item .txt{max-width:24vw}.pinTitle{font-size:11px;padding:6px}}
+
+#mutedBtn:not([hidden]){border:1px solid #354860;color:var(--sub)}#mutedBtn[aria-pressed=true],#mutedBtn:hover{background:#213958;color:#bcd8ff;border-color:#6085af}
